@@ -143,6 +143,7 @@ describe('scanning Gmail', () => {
       expiry: '2030-12-31', // the Good Pharm hint's expiry: the type has none
       status: 'active',
       source: 'email',
+      barcode_format: 'qr_code',
     });
     expect(byCode['9900000000011'].notes).toBe(`חבר · ${TITLES.goodPharm} · נרכש 13/11/2026`);
     expect(byCode['9900000000035']).toMatchObject({ type_id: carrefour.id, balance: 300, status: 'active' });

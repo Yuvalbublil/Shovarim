@@ -114,6 +114,13 @@ export const he: Dict = {
   'scan.notFound': 'לא נמצא ברקוד בתמונה',
   'scan.loading': 'מפעיל מצלמה…',
 
+  'register.show': 'הצגה בקופה',
+  'register.barcode': 'ברקוד',
+  'register.qr': 'QR',
+  'register.loading': 'מכין את הברקוד…',
+  'register.error': 'לא הצלחנו להציג את הברקוד. אפשר להקריא את המספר בקופה.',
+  'register.tip': 'אם הסורק לא קורא, הגבירו את בהירות המסך',
+
   'types.title': 'סוגי שוברים',
   'types.hint': 'משותף לכל המשתמשים באפליקציה. כל אחד יכול להוסיף סוג; מנהלים יכולים לערוך ולמחוק.',
   'types.add': 'הוספת סוג',

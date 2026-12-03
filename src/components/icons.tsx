@@ -151,3 +151,9 @@ export const Ban = (p: P) => (
     <path d="m4.9 4.9 14.2 14.2" />
   </Svg>
 );
+export const BarcodeIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 5v14M7 5v14M10 5v14M15 5v14M18 5v14M21 5v14" />
+    <path d="M12.5 5v14" strokeWidth={1} />
+  </Svg>
+);

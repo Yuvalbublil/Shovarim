@@ -6,7 +6,8 @@
  *   subject  "כרטיס ל<voucher name>" (Gmail cuts long subjects)
  *   body     a table: שם השובר | מספר שובר | תאריך רכישה
  *                     <full name> | סך הכל כמות: 1 | 13/11/26 13:46
- *   attached one PDF per voucher, named "a<CODE>.pdf"; the PDF's title is "code #a<CODE>".
+ *   attached one PDF per voucher, named "a<CODE>.pdf"; the PDF's title is "code #a<CODE>",
+ *            and its QR codes hold just the code.
  * The expiry is printed only inside a picture in the PDF, so it comes from the voucher type.
  */
 

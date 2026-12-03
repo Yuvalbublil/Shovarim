@@ -8,6 +8,8 @@ data in your own Google Sheet.
   Anyone can add a type; admins edit or delete.
 - **Group wallets.** Vouchers belong to a household group, and only its members see them.
 - **Scan to add.** Read the barcode or QR with the camera, or from a photo or screenshot.
+- **Show at the register.** The voucher page shows the code as a big barcode or QR for the cashier
+  to scan, with the PIN. It uses the format the code was scanned in, and works offline.
 - **Import from Gmail (Hever).** Admins tap *Scan Gmail*: Hever voucher emails of known types (Good
   Pharm, Carrefour, or any type taught a word) are added with their code and value; the others wait as
   suggestions to file under a type or ignore. See [SETUP step 6](docs/SETUP.md#6-import-hever-vouchers-from-gmail-optional).

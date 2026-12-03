@@ -202,6 +202,7 @@ function gmail_addVoucher_(ctx, row, type, groupId) {
     updated_by: ctx.member.id,
     updated_at: now,
     last_checked_at: '',
+    barcode_format: 'qr_code', // Hever prints the code as a QR, and that is what the shops scan
   };
   db_insert('Vouchers', voucher);
   ctx.vouchers.push(voucher);

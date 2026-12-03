@@ -175,6 +175,37 @@ describe('vouchers', () => {
     expect(ok(ADMIN, 'updateVoucher', { id, patch: { notes: 'hi' } }).history).toEqual([]);
   });
 
+  it('saves the barcode format on add and update; unknown formats become automatic', () => {
+    const add = ok(ADMIN, 'addVoucher', { type_id: typeId, code: '4006381333931', barcode_format: 'ean_13' });
+    expect(add.voucher.barcode_format).toBe('ean_13');
+    expect(sheet('Vouchers').dump()[0].barcode_format).toBe('ean_13');
+    expect(ok(ADMIN, 'addVoucher', { type_id: typeId, code: '1', barcode_format: 'EAN_8 ' }).voucher.barcode_format).toBe('ean_8');
+    expect(ok(ADMIN, 'addVoucher', { type_id: typeId, code: '2', barcode_format: 'maxicode' }).voucher.barcode_format).toBe('');
+    expect(ok(ADMIN, 'addVoucher', { type_id: typeId, code: '3' }).voucher.barcode_format).toBe('');
+
+    const id = add.voucher.id;
+    // Choosing how to show the code is not an edit: saved, but no history entry and no "updated" stamp.
+    const res = ok(ADMIN, 'updateVoucher', { id, patch: { barcode_format: 'qr_code' } });
+    expect(res.voucher).toMatchObject({ barcode_format: 'qr_code', updated_at: add.voucher.updated_at });
+    expect(res.history).toEqual([]);
+    expect(ok(ADMIN, 'bootstrap').vouchers.find((v: { id: string }) => v.id === id).barcode_format).toBe('qr_code');
+    expect(ok(ADMIN, 'updateVoucher', { id, patch: { barcode_format: '<script>' } }).voucher.barcode_format).toBe('');
+    // Together with other fields it is part of a normal edit.
+    const edit = ok(ADMIN, 'updateVoucher', { id, patch: { notes: 'x', barcode_format: 'code_128' } });
+    expect(edit.voucher.barcode_format).toBe('code_128');
+    expect(edit.history[0]).toMatchObject({ kind: 'edit', note: 'notes, barcode_format' });
+  });
+
+  it('treats a sheet without the barcode_format column (Setup not run yet) as automatic', () => {
+    const sh = sheet('Vouchers');
+    sh.rows[0].pop(); // the last column, barcode_format
+    const id = ok(ADMIN, 'addVoucher', { type_id: typeId, code: '123', barcode_format: 'qr_code' }).voucher.id;
+    expect(sh.dump()[0]).not.toHaveProperty('barcode_format');
+    expect(ok(ADMIN, 'bootstrap').vouchers[0].barcode_format).toBeUndefined();
+    // The edit form always sends the (empty) format: that is no change.
+    expect(ok(ADMIN, 'updateVoucher', { id, patch: { code: '123', barcode_format: '' } }).history).toEqual([]);
+  });
+
   it('archives, restores and soft-deletes', () => {
     const id = ok(ADMIN, 'addVoucher', { type_id: typeId, code: '999', balance: 0 }).voucher.id;
     expect(ok(ADMIN, 'archiveVoucher', { id }).voucher.status).toBe('archived');

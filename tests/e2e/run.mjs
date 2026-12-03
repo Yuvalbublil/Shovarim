@@ -63,6 +63,20 @@ function ean13(code12) {
   return { code: digits.join(''), svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="200"><rect width="100%" height="100%" fill="#fff"/><g fill="#000">${rects}</g></svg>` };
 }
 
+/** Reads the code shown on the register screen with the app's own scanner (dev server only). */
+async function readRegisterCode(page) {
+  const png = await page.getByTestId('register-barcode').screenshot();
+  return page.evaluate(
+    async ([scanner, b64]) => {
+      const { detectInImage } = await import(scanner);
+      const found = await detectInImage(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      return found && { value: found.rawValue, format: found.format };
+    },
+    [new URL('src/components/BarcodeScanner.tsx', BASE).href, png.toString('base64')],
+  );
+}
+const shownFormat = (page, format) => page.locator(`[data-testid="register-barcode"][data-format="${format}"]`);
+
 async function newPhone(browser) {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
@@ -197,6 +211,17 @@ console.log('Admin (Hebrew):');
   await page.getByRole('button', { name: he['common.copy'] }).first().click();
   check((await page.evaluate(() => navigator.clipboard.readText())) === '120000000-0001', 'copy puts the code on the clipboard');
 
+  // Show at the register: a code with a dash is drawn as Code 128 and reads back exactly
+  const register = page.getByRole('dialog', { name: he['register.show'] });
+  await page.getByRole('button', { name: he['register.show'] }).click();
+  await register.waitFor();
+  await shownFormat(page, 'Code128').waitFor({ timeout: 20000 });
+  let read = await readRegisterCode(page);
+  check(read?.value === '120000000-0001' && read.format === 'code_128', `register screen shows a Code 128 that scans as the code (${JSON.stringify(read)})`);
+  await register.getByRole('button', { name: he['common.close'] }).click();
+  await register.waitFor({ state: 'detached' });
+  check((await page.locator('li').count()) === 3, 'showing the code adds nothing to the history');
+
   // Amount used
   await page.getByRole('button', { name: he['voucher.updateBalance'] }).click();
   const amount = page.getByLabel(he['update.amountUsed']);
@@ -257,6 +282,31 @@ console.log('Admin (Hebrew):');
   await page.getByRole('button', { name: he['common.save'] }).click();
   await page.getByRole('heading', { name: 'קרפור' }).waitFor();
   check(await page.getByText(code).isVisible(), 'new voucher page opens after saving');
+
+  // Show at the register: the scanned format is remembered (EAN-13), QR is one tap away
+  await page.getByRole('button', { name: he['register.show'] }).click();
+  await register.waitFor();
+  await shownFormat(page, 'EAN13').waitFor({ timeout: 20000 });
+  check(await register.getByText(he['register.tip']).isVisible(), 'register screen has the brightness tip');
+  await page.screenshot({ path: `${SHOTS}/07b-register-he.png` });
+  read = await readRegisterCode(page);
+  check(read?.value === code && read.format === 'ean_13', `the scanned EAN-13 is shown as EAN-13 and scans as the code (${JSON.stringify(read)})`);
+  const [saved] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes('/fake-api/exec') && r.request().postData()?.includes('qr_code')),
+    register.getByRole('tab', { name: he['register.qr'] }).click(),
+  ]);
+  await shownFormat(page, 'QRCode').waitFor();
+  await page.screenshot({ path: `${SHOTS}/07c-register-qr-he.png` });
+  read = await readRegisterCode(page);
+  check(read?.value === code && read.format === 'qr_code', `QR scans as the code (${JSON.stringify(read)})`);
+  check((await saved.json()).data.voucher.barcode_format === 'qr_code', 'the QR choice is saved on the voucher');
+  await page.keyboard.press('Escape');
+  await register.waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: he['register.show'] }).click();
+  await shownFormat(page, 'QRCode').waitFor({ timeout: 20000 });
+  check(await register.getByRole('tab', { name: he['register.qr'] }).getAttribute('aria-selected') === 'true', 'the register screen opens with QR next time');
+  await page.keyboard.press('Escape');
+  await register.waitFor({ state: 'detached' });
   check(await page.getByRole('button', { name: he['voucher.checkBalance'] }).isVisible(), 'check-balance button uses the type link');
 
   // Duplicate warning
@@ -520,6 +570,12 @@ if (PREVIEW) {
   check(await page.getByText(he['common.offline']).isVisible(), 'offline banner is shown');
   check(await page.getByText('120000000-0001').isVisible(), 'saved vouchers are visible offline');
   await page.getByText('120000000-0001').click();
+  // The barcode writer was never opened in this browser: it must come from the install-time cache.
+  await page.getByRole('button', { name: he['register.show'] }).click();
+  await shownFormat(page, 'Code128').waitFor({ timeout: 10000 });
+  check(true, 'Show at register works offline (barcode writer precached)');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.getByRole('button', { name: he['voucher.updateBalance'] }).click();
   await page.getByLabel(he['update.amountUsed']).fill('1');
   await page.getByRole('button', { name: he['common.save'] }).click();

@@ -112,6 +112,13 @@ export const en = {
   'scan.notFound': 'No barcode found in the image',
   'scan.loading': 'Starting camera…',
 
+  'register.show': 'Show at register',
+  'register.barcode': 'Barcode',
+  'register.qr': 'QR',
+  'register.loading': 'Preparing the barcode…',
+  'register.error': 'Could not draw the barcode. Read the code out to the cashier instead.',
+  'register.tip': "Turn the screen brightness up if the scanner doesn't read it",
+
   'types.title': 'Voucher types',
   'types.hint': 'Shared by everyone using the app. Anyone can add a type; admins can edit or delete.',
   'types.add': 'Add type',

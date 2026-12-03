@@ -42,7 +42,10 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        // The barcode writer (wasm, ~550 kB) is installed up front: "Show at register" must work
+        // offline in the shop even if it was never opened before.
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}', '**/zxing_writer-*.wasm'],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // The barcode reader (wasm, ~1 MB) is cached when first used instead of on install.
         runtimeCaching: [
           {

@@ -34,9 +34,25 @@ var PROVIDERS = {
 
 ## Per-type plans
 
-Plans for the types in today's catalog. Nothing here is built yet. The balance pages could not be
-loaded from the research environment (network blocked), so every detail about their forms is marked
-*to check* and must be confirmed by opening the page by hand before a provider is written.
+Plans for the types in today's catalog. Nothing here is built yet. Details still marked *to check*
+must be confirmed by opening the page by hand before a provider is written.
+
+**Checked in December 2026: no automatic check is possible today.** Each balance page was opened once
+from a script:
+
+| Site | What it does | Result |
+|---|---|---|
+| `multipass.co.il/GetBalance` | ASP.NET WebForms post (`__VIEWSTATE`, `__EVENTVALIDATION`), card number field `maxlength=16` (pattern `^\d{11,16}$`), and a **visible reCAPTCHA v2 checkbox** before the button | No `checkBalance`. |
+| `htz.mltp.co.il/Ballance` | **Cloudflare challenge** ("Just a moment… Enable JavaScript and cookies") before the page loads | No `checkBalance`. |
+| `buyme.co.il` | `robots.txt` **disallows** `/giftcard/*` and the voucher short-link paths (`/W*`, `/G*`, `/L*`, `/B*`, `/O*`) | No `checkBalance`. |
+
+Captchas and bot checks are never solved or bypassed (see the rules below), and a home-server
+browser would hit the same checks. These providers keep `normalizeCode`, `balanceUrl` and
+`parseEmail` only. Ways that remain:
+- A faster manual check in the app: open the site with the code copied, and on return ask "what
+  balance did the site show?" to save it in one tap.
+- Balances from receipt and usage emails (`parseEmail`), once email import exists.
+- An official API, SMS or phone balance line from an issuer, if one is found.
 
 Rules for every provider:
 
@@ -54,9 +70,9 @@ Rules for every provider:
 
 | Type | `provider_key` | Balance page | Planned runner | Capabilities |
 |---|---|---|---|---|
-| Good Pharm | `multipass` | `multipass.co.il/GetBalance` | home server (to check) | all four |
-| Chef Zone, All in Zone | `mltp` | `htz.mltp.co.il/Ballance` | home server (to check) | all four |
-| Buyme | `buyme` (some cards `multipass`) | own link per voucher | home server (to check) | all four |
+| Good Pharm | `multipass` | `multipass.co.il/GetBalance` | manual (reCAPTCHA) | `normalizeCode`, `balanceUrl`, `parseEmail` |
+| Chef Zone, All in Zone | `mltp` | `htz.mltp.co.il/Ballance` | manual (Cloudflare check) | `normalizeCode`, `balanceUrl`, `parseEmail` |
+| Buyme | `buyme` (some cards `multipass`) | own link per voucher | manual (robots.txt) | `normalizeCode`, `balanceUrl`, `parseEmail` |
 | רעיונית | `raayonit` | none known | manual | `normalizeCode`, `parseEmail` |
 | Carrefour (planned) | `carrefour` | unknown | manual | `normalizeCode` later |
 
@@ -143,6 +159,9 @@ and replace the *to check* marks.
 
 ## 1. Automatic balance check
 
+*On hold:* none of today's balance sites allows it (see [Per-type plans](#per-type-plans)).
+The design below applies to a future provider whose site does.
+
 - A daily Apps Script time trigger runs `checkBalance` for active vouchers whose type has a provider
   with that capability (`UrlFetchApp`, respecting the site's rate limits).
 - Results are written as History kind `auto_check` and update `balance` + `last_checked_at`.
@@ -172,10 +191,11 @@ other senders (Buyme, Multipass), a daily trigger, and forwarding from family me
 A daily trigger emails a summary of vouchers expiring within N days (per member, per group).
 Later: web-push notifications to the installed app.
 
-## 4. Show the code as a barcode / QR at the register
+## 4. Show the code as a barcode / QR at the register (done)
 
-Render the voucher code as EAN-13 / Code-128 / QR on the voucher page (works offline), for shops
-that scan from the phone screen.
+**Show at register** on the voucher page draws the code full screen (EAN-13 / EAN-8 / UPC-A /
+Code 128 / QR…, chosen from the scanned format or the code's shape), keeps the screen on, and works
+offline. The Barcode / QR choice is saved in `Vouchers.barcode_format`.
 
 ## 5. More voucher types
 

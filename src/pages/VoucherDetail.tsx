@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useArchiveVoucher, useData, useDeleteVoucher } from '../api/hooks.ts';
 import type { HistoryEntry } from '../api/types.ts';
 import { PageHeader } from '../components/Layout.tsx';
-import { ArchiveIcon, Copy, External, Eye, Pencil, Trash } from '../components/icons.tsx';
+import { ArchiveIcon, BarcodeIcon, Copy, External, Eye, Pencil, Trash } from '../components/icons.tsx';
 import { useToast } from '../components/toast.tsx';
 import { Button, Card, IconButton, Ltr, Spinner } from '../components/ui.tsx';
 import { UpdateBalanceSheet } from '../components/UpdateBalanceSheet.tsx';
@@ -11,6 +11,9 @@ import { copyText, ExpiryBadge, Money, typeColor } from '../components/voucher-b
 import { errorMessage, useI18n } from '../i18n/index.tsx';
 import { formatDate, formatMoney } from '../lib/format.ts';
 import { typeName, voucherLink } from '../lib/vouchers.ts';
+
+// Loaded when first opened (with the barcode writer), so the wallet itself stays small.
+const RegisterView = lazy(() => import('../components/RegisterView.tsx').then((m) => ({ default: m.RegisterView })));
 
 function HistoryRow({ h, memberName }: { h: HistoryEntry; memberName: string }) {
   const { t, lang } = useI18n();
@@ -50,6 +53,7 @@ export function VoucherDetail() {
   const navigate = useNavigate();
   const [updating, setUpdating] = useState(false);
   const [showPin, setShowPin] = useState(false);
+  const [atRegister, setAtRegister] = useState(false);
   const archive = useArchiveVoucher();
   const del = useDeleteVoucher();
 
@@ -71,6 +75,7 @@ export function VoucherDetail() {
   }
 
   const link = voucherLink(v, type);
+  const closeRegister = () => setAtRegister(false);
   const group = data.groups.find((g) => g.id === v.group_id);
 
   const copy = async (text: string) => {
@@ -168,7 +173,14 @@ export function VoucherDetail() {
           )}
 
           <div className="grid gap-2">
-            <Button onClick={() => setUpdating(true)}>{t('voucher.updateBalance')}</Button>
+            {(v.code || v.link) && (
+              <Button onClick={() => setAtRegister(true)}>
+                <BarcodeIcon /> {t('register.show')}
+              </Button>
+            )}
+            <Button variant={v.code || v.link ? 'secondary' : 'primary'} onClick={() => setUpdating(true)}>
+              {t('voucher.updateBalance')}
+            </Button>
             {link && (
               <Button variant="secondary" onClick={checkBalance}>
                 <External /> {t('voucher.checkBalance')}
@@ -220,6 +232,11 @@ export function VoucherDetail() {
       </div>
 
       <UpdateBalanceSheet key={v.id + String(updating)} voucher={v} open={updating} onClose={() => setUpdating(false)} />
+      {atRegister && (
+        <Suspense fallback={null}>
+          <RegisterView voucher={v} title={typeName(type, lang)} onClose={closeRegister} />
+        </Suspense>
+      )}
     </>
   );
 }
