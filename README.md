@@ -20,6 +20,33 @@ data in your own Google Sheet.
 
 **Setup:** [docs/SETUP.md](docs/SETUP.md) · **Future features:** [docs/ROADMAP.md](docs/ROADMAP.md)
 
+## Updates
+
+**The app updates itself.** A push to `main` publishes the new version on GitHub Pages in about two
+minutes. Installed phones switch to it the next time the app is opened. Nobody has to do anything.
+
+**The Google script is updated by the sheet owner**, and only when a change needs it. Admins then see
+"Script update available" (יש עדכון לסקריפט) at the top of the wallet; other members don't see it.
+
+1. Copy [`Code.gs`](https://raw.githubusercontent.com/Yuvalbublil/Shovarim/main/apps-script/dist/Code.gs)
+   (the card in Settings has a button for the link).
+2. On a computer, open the sheet ▸ **Extensions ▸ Apps Script**, replace everything in `Code.gs`, and save.
+3. **Deploy ▸ Manage deployments ▸ ✏️ Edit ▸ Version: New version ▸ Deploy.**
+   Never use *New deployment*: it creates a new web-app URL, and every invite link stops working.
+4. If the sheet layout changed, run **Shovarim ▸ Setup / repair**. Existing data is kept.
+5. In the app, tap **Refresh** on the card in Settings. The notice disappears.
+
+A script installed before the reminder existed reports no version, so the notice shows once until
+the first update. Right after the app itself updates, the notice can also appear briefly until the
+data is refreshed; **Refresh** clears it.
+
+**Keep the Google approval alive.** If you linked the script to your own Google Cloud project (the fix
+for "This app is blocked", see [SETUP troubleshooting](docs/SETUP.md#troubleshooting)), publish that
+project once everything works: **Google Auth Platform ▸ Audience ▸ Publish app**. While a project is
+in *Testing*, Google may expire your approval after about 7 days, and the app would stop reaching the
+sheet. Publishing does not need Google's review here, because the script only asks for access to
+this one sheet.
+
 ## How it works
 
 ```
