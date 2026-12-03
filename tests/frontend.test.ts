@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Voucher, VoucherType } from '../src/api/types.ts';
 import { ApiError } from '../src/api/client.ts';
-import { isAllowedApiUrl, parseInvite } from '../src/api/session.ts';
+import { buildInviteLink, isAllowedApiUrl, parseInvite } from '../src/api/session.ts';
 import { en } from '../src/i18n/en.ts';
 import { he } from '../src/i18n/he.ts';
 import { errorMessage, translate } from '../src/i18n/index.tsx';
@@ -42,6 +42,8 @@ describe('i18n', () => {
     expect(errorMessage(new ApiError('invalid', 'x', { field: 'expiry' }), t)).toBe('Please check: Expires');
     expect(errorMessage(new ApiError('weird', 'x'), t)).toBe(en['errors.server']);
     expect(errorMessage(new Error('boom'), t)).toBe(en['errors.server']);
+    expect(errorMessage(new ApiError('forbidden', 'x', { reason: 'self' }), t)).toBe(en['errors.self']);
+    expect(errorMessage(new ApiError('invalid', 'x', { field: 'groups', reason: 'last_group' }), t)).toBe(en['errors.last_group']);
   });
 });
 
@@ -115,6 +117,10 @@ describe('invite links', () => {
   const token = 'a'.repeat(64);
   const api = 'https://script.google.com/macros/s/AKfy123/exec';
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('parses full links and bare query strings', () => {
     const link = `https://yuvalbublil.github.io/shovarim/#/join?api=${encodeURIComponent(api)}&t=${token}`;
     expect(parseInvite(link)).toEqual({ apiUrl: api, token });
@@ -127,5 +133,13 @@ describe('invite links', () => {
     expect(isAllowedApiUrl('https://script.google.com.evil.io/x/exec')).toBe(false);
     expect(isAllowedApiUrl('//evil.example/exec')).toBe(false);
     expect(isAllowedApiUrl('//evil-host/exec')).toBe(false);
+  });
+
+  it('builds links on the device that parseInvite reads back', () => {
+    vi.stubGlobal('location', { origin: 'https://example.github.io', pathname: '/shovarim/', hash: '#/people' });
+    const link = buildInviteLink(api, token);
+    expect(link).toBe(`https://example.github.io/shovarim/#/join?api=${encodeURIComponent(api)}&t=${token}`);
+    expect(parseInvite(link)).toEqual({ apiUrl: api, token });
+    expect(parseInvite(buildInviteLink('/fake-api/exec', token))).toEqual({ apiUrl: '/fake-api/exec', token });
   });
 });

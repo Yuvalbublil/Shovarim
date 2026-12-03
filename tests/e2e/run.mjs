@@ -238,6 +238,177 @@ console.log('Member of two groups:');
   await page.getByRole('heading', { name: he['types.title'] }).waitFor();
   check((await page.getByRole('button', { name: he['common.edit'] }).count()) === 0, 'non-admin cannot edit types');
   check(await page.getByRole('button', { name: he['types.add'] }).isVisible(), 'non-admin can add a type');
+  await page.getByRole('link', { name: he['nav.settings'] }).click();
+  await page.getByRole('heading', { name: he['settings.title'] }).waitFor();
+  check((await page.getByRole('link', { name: new RegExp(he['people.title']) }).count()) === 0, 'non-admin has no People row in Settings');
+  await page.goto(`${BASE}#/people`);
+  await page.getByText(he['people.adminsOnly']).waitFor();
+  check(true, 'non-admin opening People sees "admins only"');
+  await context.close();
+}
+
+// ---------------------------------------------------------------- people: invite, new link, groups, revoke
+console.log('People (admin, in the app):');
+{
+  /** Opens an invite link in a fresh phone. Returns 'wallet' when it signs in, 'refused' when it is not valid. */
+  const tryLink = async (link, inspect) => {
+    const { context, page } = await newPhone(browser);
+    await page.goto(link);
+    const open = page.getByRole('button', { name: he['join.open'] });
+    await open.or(page.getByText(he['join.failed'])).waitFor();
+    let result = 'refused';
+    if (await open.isVisible()) {
+      await open.click();
+      await page.getByRole('heading', { name: he['wallet.title'] }).waitFor();
+      if (inspect) await inspect(page);
+      result = 'wallet';
+    } else if (!(await page.getByText(he['errors.unauthorized']).isVisible())) result = 'error';
+    await context.close();
+    return result;
+  };
+
+  const { context, page } = await newPhone(browser);
+  // Stands in for the phone's share menu, to see what the Share button hands over.
+  await context.addInitScript(() => {
+    navigator.share = async (data) => {
+      window.__shared = data;
+    };
+  });
+  await page.goto(joinUrl(BASE, TOKENS.admin));
+  await page.getByRole('button', { name: he['join.open'] }).click();
+  await page.getByRole('heading', { name: he['wallet.title'] }).waitFor();
+  await page.getByRole('link', { name: he['nav.settings'] }).click();
+  await page.getByRole('link', { name: new RegExp(he['people.title']) }).click();
+  await page.getByRole('heading', { name: he['people.title'] }).waitFor();
+  const row = (name) => page.locator('main').getByRole('button', { name: new RegExp(`^${name}`) });
+  await row('Noa').waitFor();
+  check((await row('Dev Admin').innerText()).includes(he['people.you']), 'lists the admin, marked as you');
+  check((await row('Noa').innerText()).includes('בית') && !(await row('Noa').innerText()).includes('הורים'), "group chips show only the admin's groups");
+  check((await row('Other').count()) === 0, "members outside the admin's groups are not listed");
+  await page.screenshot({ path: `${SHOTS}/13-people-he.png`, fullPage: true });
+
+  // Invite into a new group
+  const sheet = page.getByRole('dialog');
+  await page.getByRole('button', { name: he['people.invite'] }).click();
+  await sheet.getByLabel(he['people.name'], { exact: true }).fill('Test');
+  await sheet.getByLabel(he['people.group']).selectOption({ label: he['people.newGroup'] });
+  await sheet.getByLabel(he['people.newGroupName']).fill('משפחת טסט');
+  await page.screenshot({ path: `${SHOTS}/14-invite-he.png` });
+  await sheet.getByRole('button', { name: he['people.createLink'] }).click();
+  const linkBox = sheet.getByLabel(he['people.link']);
+  await linkBox.waitFor();
+  const firstLink = await linkBox.inputValue();
+  check(firstLink.startsWith(`${BASE}#/join?api=%2Ffake-api%2Fexec&t=`) && /&t=[0-9a-f]{64}$/.test(firstLink), 'invite shows the personal join link');
+  check(await sheet.getByText(he['people.linkWarning'].replace('{name}', 'Test')).isVisible(), 'warns to send the link only to that person');
+  await page.screenshot({ path: `${SHOTS}/15-invite-result-he.png` });
+  await sheet.getByRole('button', { name: he['people.share'] }).click();
+  const shared = await (await page.waitForFunction(() => window.__shared)).jsonValue();
+  check(shared.url === firstLink && shared.title === he['app.name'], 'Share hands the link to the share menu');
+  await sheet.getByRole('button', { name: he['common.copy'] }).click();
+  check((await page.evaluate(() => navigator.clipboard.readText())) === firstLink, 'Copy puts the link on the clipboard');
+  await sheet.getByRole('button', { name: he['people.done'] }).click();
+  await sheet.waitFor({ state: 'detached' });
+  check((await row('Test').innerText()).includes('משפחת טסט'), 'the new member is listed in the new group');
+
+  check(
+    (await tryLink(firstLink, async (p) => check(await p.getByText(he['wallet.empty']).isVisible(), 'the new group starts with an empty wallet'))) ===
+      'wallet',
+    'the invite link opens the wallet in a fresh browser',
+  );
+
+  // New link: the old one stops working
+  await row('Test').click();
+  await sheet.getByRole('button', { name: he['people.revoke'] }).waitFor();
+  await page.screenshot({ path: `${SHOTS}/16-member-he.png` });
+  await sheet.getByRole('button', { name: he['people.newLink'] }).click();
+  check(await sheet.getByText(he['people.newLinkConfirm'].replace('{name}', 'Test')).isVisible(), 'new link asks to confirm first');
+  await sheet.getByRole('button', { name: he['people.newLink'] }).click();
+  await linkBox.waitFor();
+  const secondLink = await linkBox.inputValue();
+  check(secondLink !== firstLink, 'new link differs from the old one');
+  await sheet.getByRole('button', { name: he['people.done'] }).click();
+  check((await tryLink(firstLink)) === 'refused', 'the old link now shows "not valid"');
+  check((await tryLink(secondLink)) === 'wallet', 'the new link works');
+
+  // Groups
+  await row('Test').click();
+  await sheet.getByRole('button', { name: he['people.groups'] }).click();
+  await sheet.getByLabel('בית', { exact: true }).check();
+  await sheet.getByRole('button', { name: he['common.save'] }).click();
+  await sheet.waitFor({ state: 'detached' });
+  check((await row('Test').innerText()).includes('בית'), 'Groups… adds the member to another group');
+  await row('Test').click();
+  await sheet.getByRole('button', { name: he['people.groups'] }).click();
+  await sheet.getByLabel('בית', { exact: true }).uncheck();
+  await sheet.getByLabel('משפחת טסט', { exact: true }).uncheck();
+  await sheet.getByRole('button', { name: he['common.save'] }).click();
+  check(await sheet.getByText(he['errors.last_group']).isVisible(), 'cannot remove the last group');
+  await page.keyboard.press('Escape');
+  await row('Noa').click();
+  await sheet.getByRole('button', { name: he['people.groups'] }).click();
+  check(await sheet.getByText(he['people.otherGroups'].replace('{name}', 'Noa')).isVisible(), "says that groups the admin is not in are kept");
+  await page.keyboard.press('Escape');
+  await row('Dev Admin').click();
+  await sheet.getByRole('button', { name: he['people.newLink'] }).waitFor();
+  check((await sheet.getByRole('button', { name: he['people.revoke'] }).count()) === 0, 'no Revoke for yourself');
+  await page.keyboard.press('Escape');
+
+  // Revoke
+  await row('Test').click();
+  await sheet.getByRole('button', { name: he['people.revoke'] }).click();
+  check(await sheet.getByText(he['people.revokeConfirm'].replace('{name}', 'Test')).isVisible(), 'revoke asks to confirm first');
+  await sheet.getByRole('button', { name: he['people.revoke'] }).click();
+  await sheet.waitFor({ state: 'detached' });
+  check((await row('Test').innerText()).includes(he['people.revoked']), 'the member is shown as revoked');
+  check((await tryLink(secondLink)) === 'refused', 'after revoking, the link stops working');
+  await page.getByRole('status').filter({ hasText: he['people.revokedDone'] }).waitFor({ state: 'detached' });
+
+  // English: invite into an existing group as admin, and restore the revoked member
+  await page.goto(`${BASE}#/settings`);
+  await page.getByRole('tab', { name: 'English' }).click();
+  await page.getByRole('link', { name: new RegExp(en['people.title']) }).click();
+  await page.getByRole('heading', { name: en['people.title'] }).waitFor();
+  check(await page.evaluate(() => document.documentElement.dir) === 'ltr', 'People page in English is LTR');
+  await page.screenshot({ path: `${SHOTS}/17-people-en.png`, fullPage: true });
+  await page.getByRole('button', { name: en['people.invite'] }).click();
+  await sheet.getByLabel(en['people.name'], { exact: true }).fill('Dana');
+  await sheet.getByLabel(en['people.adminToggle']).check();
+  await sheet.getByRole('button', { name: en['people.createLink'] }).click();
+  await sheet.getByLabel(en['people.link']).waitFor();
+  const danaLink = await sheet.getByLabel(en['people.link']).inputValue();
+  await page.screenshot({ path: `${SHOTS}/18-invite-result-en.png` });
+  await sheet.getByRole('button', { name: en['people.done'] }).click();
+  check((await row('Dana').innerText()).includes(en['settings.admin']) && (await row('Dana').innerText()).includes('בית'), 'invited as admin into the existing group');
+  check(
+    (await tryLink(danaLink, async (p) => check(await p.getByText('120000000-0001').isVisible(), "the new member sees the group's vouchers"))) === 'wallet',
+    'the admin invite link works',
+  );
+
+  await row('Test').click();
+  check(await sheet.getByText(en['people.revokedHint']).isVisible(), 'a revoked member offers a new link');
+  await sheet.getByRole('button', { name: en['people.newLink'] }).click();
+  check(await sheet.getByText(en['people.newLinkRestore'].replace('{name}', 'Test')).isVisible(), 'restoring asks to confirm first');
+  await sheet.getByRole('button', { name: en['people.newLink'] }).click();
+  await sheet.getByLabel(en['people.link']).waitFor();
+  const restoredLink = await sheet.getByLabel(en['people.link']).inputValue();
+  await sheet.getByRole('button', { name: en['people.done'] }).click();
+  check(!(await row('Test').innerText()).includes(en['people.revoked']), 'the member is active again');
+  check((await tryLink(restoredLink)) === 'wallet', 'a new link restores a revoked member');
+
+  // A new link for yourself: this device switches to it instead of locking itself out.
+  await row('Dev Admin').click();
+  await sheet.getByRole('button', { name: en['people.newLink'] }).click();
+  check(await sheet.getByText(en['people.newLinkSelf']).isVisible(), 'a new link for yourself says this device switches to it');
+  await sheet.getByRole('button', { name: en['people.newLink'] }).click();
+  await sheet.getByLabel(en['people.link']).waitFor();
+  await sheet.getByRole('button', { name: en['people.done'] }).click();
+  await page.goto(`${BASE}#/settings`);
+  const [refreshed] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes('/fake-api/exec')),
+    page.getByRole('button', { name: en['common.refresh'] }).click(),
+  ]);
+  check((await refreshed.json()).ok === true, 'this device keeps working with its new link');
+  check((await tryLink(joinUrl(BASE, TOKENS.admin))) === 'refused', "the admin's old link stops working");
   await context.close();
 }
 

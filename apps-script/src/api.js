@@ -17,6 +17,11 @@ function api_actions_() {
     addType: { fn: action_addType, write: true },
     updateType: { fn: action_updateType, write: true },
     deleteType: { fn: action_deleteType, write: true },
+    listMembers: { fn: action_listMembers, write: false },
+    inviteMember: { fn: action_inviteMember, write: true },
+    newMemberLink: { fn: action_newMemberLink, write: true },
+    revokeMember: { fn: action_revokeMember, write: true },
+    setMemberGroups: { fn: action_setMemberGroups, write: true },
   };
 }
 

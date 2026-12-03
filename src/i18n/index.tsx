@@ -77,12 +77,22 @@ const FIELD_KEYS: Partial<Record<string, Key>> = {
   name_en: 'types.nameEn',
   balance_url: 'types.balanceUrl',
   color: 'types.color',
+  new_group_name: 'people.newGroupName',
+};
+
+/** Error reasons with their own message, whatever the error code. */
+const REASON_KEYS: Partial<Record<string, Key>> = {
+  self: 'errors.self',
+  last_group: 'errors.last_group',
+  foreign_groups: 'errors.foreign_groups',
 };
 
 /** A friendly message for any error thrown by the API client. */
 export function errorMessage(err: unknown, t: T): string {
   if (err instanceof ApiError) {
     const field = err.details && typeof err.details.field === 'string' ? err.details.field : '';
+    const reason = err.details && typeof err.details.reason === 'string' ? err.details.reason : '';
+    if (reason && REASON_KEYS[reason]) return t(REASON_KEYS[reason]!);
     if (err.code === 'invalid' && field && FIELD_KEYS[field]) {
       return t('errors.invalidField', { field: t(FIELD_KEYS[field]!) });
     }

@@ -66,6 +66,43 @@ export interface Me {
   groups: string[];
 }
 
+/** A member as admins see it in Settings ▸ People (never the token hash). */
+export interface Member {
+  id: string;
+  name: string;
+  role: 'admin' | 'member';
+  /** Group ids; may include groups the admin is not in. */
+  groups: string[];
+  /** false = revoked */
+  active: boolean;
+  created_at: string;
+}
+
+export interface MembersList {
+  members: Member[];
+  /** The groups the admin can assign (the admin's own). */
+  groups: Group[];
+}
+
+export interface MemberResult {
+  member: Member;
+}
+
+/** A new personal link: the token is returned once and never stored. */
+export interface MemberLinkResult extends MemberResult {
+  token: string;
+  /** The group the member was invited to (inviteMember only). */
+  group?: Group;
+}
+
+export interface InviteInput {
+  name: string;
+  /** Exactly one of group_id and new_group_name. */
+  group_id?: string;
+  new_group_name?: string;
+  admin?: boolean;
+}
+
 export interface Bootstrap {
   me: Me;
   groups: Group[];

@@ -13,6 +13,8 @@ data in your own Google Sheet.
 - **Expiry tracking.** Badges for vouchers expiring soon or already expired. Per-voucher links
   (Buyme) override the type's link.
 - **Works offline in the shop.** The last copy of the wallet stays on the phone.
+- **People, from the phone.** Admins invite family members, make new links, revoke access and
+  change groups in the app (Settings ▸ People).
 
 **Setup:** [docs/SETUP.md](docs/SETUP.md) · **Future features:** [docs/ROADMAP.md](docs/ROADMAP.md)
 

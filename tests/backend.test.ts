@@ -10,6 +10,7 @@ let gas: Gas;
 let home: { id: string };
 let other: { id: string };
 let typeId: string;
+let ids: { admin: string; member: string; outsider: string };
 
 function call(token: string, action: string, payload: Record<string, unknown> = {}) {
   return gas.post({ token, action, payload });
@@ -28,9 +29,11 @@ beforeEach(() => {
   gas.g.setup_ensureTabs();
   home = gas.g.groups_create('בית');
   other = gas.g.groups_create('Other family');
-  addMember(gas, { name: 'Admin', role: 'admin', groups: [home.id], token: ADMIN });
-  addMember(gas, { name: 'Member', groups: [home.id], token: MEMBER });
-  addMember(gas, { name: 'Outsider', groups: [other.id], token: OUTSIDER });
+  ids = {
+    admin: addMember(gas, { name: 'Admin', role: 'admin', groups: [home.id], token: ADMIN }).id,
+    member: addMember(gas, { name: 'Member', groups: [home.id], token: MEMBER }).id,
+    outsider: addMember(gas, { name: 'Outsider', groups: [other.id], token: OUTSIDER }).id,
+  };
   typeId = ok(ADMIN, 'addType', { name_he: 'גוד פארם', name_en: 'Good Pharm', balance_url: 'https://multipass.co.il/GetBalance' }).type.id;
 });
 
@@ -274,6 +277,163 @@ describe('types catalog', () => {
     ok(ADMIN, 'deleteType', { id: typeId });
     expect(ok(MEMBER, 'bootstrap').types[0].deleted).toBe(true);
     expect(call(MEMBER, 'addVoucher', { type_id: typeId, code: '1' }).error.code).toBe('not_found');
+  });
+});
+
+describe('people (admins manage members in the app)', () => {
+  const names = (list: any[]) => list.map((m) => m.name);
+  const member = (id: string) => sheet('Members').dump().find((m) => m.id === id)!;
+
+  it('is for admins only', () => {
+    const before = JSON.stringify(sheet('Members').rows);
+    for (const [action, payload] of [
+      ['listMembers', {}],
+      ['inviteMember', { name: 'Noa', group_id: home.id }],
+      ['newMemberLink', { id: ids.admin }],
+      ['revokeMember', { id: ids.admin }],
+      ['setMemberGroups', { id: ids.admin, remove: [home.id] }],
+    ] as const) {
+      expect(call(MEMBER, action, payload).error.code, action).toBe('forbidden');
+    }
+    expect(JSON.stringify(sheet('Members').rows)).toBe(before);
+  });
+
+  it('lists the members who share a group, revoked ones included', () => {
+    gas.g.members_revoke(gas.g.members_findActiveByName('Member')[0]);
+    const res = ok(ADMIN, 'listMembers');
+    expect(names(res.members)).toEqual(['Admin', 'Member']);
+    expect(res.members[1]).toEqual({
+      id: ids.member,
+      name: 'Member',
+      role: 'member',
+      groups: [home.id],
+      active: false,
+      created_at: expect.any(String),
+    });
+    expect(res.groups).toEqual([{ id: home.id, name: 'בית', created_at: expect.any(String) }]);
+  });
+
+  it("treats members outside the admin's groups as not found", () => {
+    for (const [action, payload] of [
+      ['newMemberLink', { id: ids.outsider }],
+      ['revokeMember', { id: ids.outsider }],
+      ['setMemberGroups', { id: ids.outsider, add: [home.id] }],
+      ['newMemberLink', { id: 'm_nope' }],
+    ] as const) {
+      expect(call(ADMIN, action, payload).error.code, action).toBe('not_found');
+    }
+    expect(ok(OUTSIDER, 'bootstrap').me.groups).toEqual([other.id]);
+  });
+
+  it("invites into one of the admin's groups", () => {
+    const res = ok(ADMIN, 'inviteMember', { name: ' Noa ', group_id: home.id });
+    expect(res.member).toMatchObject({ name: 'Noa', role: 'member', groups: [home.id], active: true });
+    expect(res.group).toMatchObject({ id: home.id, name: 'בית' });
+    expect(res.token).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(sheet('Members').rows)).not.toContain(res.token);
+    const boot = ok(res.token, 'bootstrap');
+    expect(boot.me).toMatchObject({ name: 'Noa', role: 'member', groups: [home.id] });
+    expect(names(boot.members)).toEqual(['Admin', 'Member', 'Noa']);
+    expect(ok(ADMIN, 'inviteMember', { name: 'Dana', group_id: home.id, admin: true }).member.role).toBe('admin');
+
+    expect(call(ADMIN, 'inviteMember', { name: '', group_id: home.id }).error.details).toEqual({ field: 'name', reason: 'required' });
+    expect(call(ADMIN, 'inviteMember', { name: 'x'.repeat(81), group_id: home.id }).error.details.reason).toBe('too_long');
+    expect(call(ADMIN, 'inviteMember', { name: 'Noa' }).error.code).toBe('invalid');
+    expect(call(ADMIN, 'inviteMember', { name: 'Noa', group_id: home.id, new_group_name: 'X' }).error.code).toBe('invalid');
+    expect(call(ADMIN, 'inviteMember', { name: 'Noa', group_id: other.id }).error.code).toBe('forbidden');
+  });
+
+  it('invites into a new group and adds the admin to it', () => {
+    // "Other family" exists, but it is the outsider's: a group of another family is never reused.
+    const res = ok(ADMIN, 'inviteMember', { name: 'Dana', new_group_name: 'Other family' });
+    expect(res.group.id).not.toBe(other.id);
+    expect(res.member.groups).toEqual([res.group.id]);
+    expect(member(ids.admin).groups).toBe(`${home.id},${res.group.id}`);
+
+    const dana = ok(res.token, 'bootstrap');
+    expect(dana.groups).toEqual([res.group]);
+    expect(names(dana.members)).toEqual(['Admin', 'Dana']);
+    expect(ok(ADMIN, 'bootstrap').groups.map((g: any) => g.id)).toEqual([home.id, res.group.id]);
+    expect(ok(OUTSIDER, 'bootstrap').groups.map((g: any) => g.id)).toEqual([other.id]);
+
+    // The same name again uses the admin's group instead of making another one.
+    const groupsBefore = sheet('Groups').dump().length;
+    const again = ok(ADMIN, 'inviteMember', { name: 'Yoni', new_group_name: ' other FAMILY ' });
+    expect(again.group.id).toBe(res.group.id);
+    expect(sheet('Groups').dump()).toHaveLength(groupsBefore);
+    expect(names(ok(ADMIN, 'listMembers').members)).toEqual(['Admin', 'Member', 'Dana', 'Yoni']);
+  });
+
+  it('newMemberLink replaces the link and restores a revoked member', () => {
+    const invited = ok(ADMIN, 'inviteMember', { name: 'Noa', group_id: home.id });
+    const id = invited.member.id;
+    const first = ok(ADMIN, 'newMemberLink', { id });
+    expect(first.token).not.toBe(invited.token);
+    expect(call(invited.token, 'bootstrap').error.code).toBe('unauthorized');
+    expect(ok(first.token, 'bootstrap').me.name).toBe('Noa');
+
+    ok(ADMIN, 'revokeMember', { id });
+    expect(call(first.token, 'bootstrap').error.code).toBe('unauthorized');
+    const restored = ok(ADMIN, 'newMemberLink', { id });
+    expect(restored.member).toMatchObject({ id, active: true, groups: [home.id] });
+    expect(call(first.token, 'bootstrap').error.code).toBe('unauthorized');
+    expect(ok(restored.token, 'bootstrap').me.name).toBe('Noa');
+    expect(JSON.stringify(sheet('Members').rows)).not.toContain(restored.token);
+  });
+
+  it('newMemberLink refuses members who are also in groups the admin is not in', () => {
+    gas.g.members_addToGroup(gas.g.members_findActiveByName('Member')[0], other.id);
+    expect(call(ADMIN, 'newMemberLink', { id: ids.member }).error).toMatchObject({
+      code: 'forbidden',
+      details: { reason: 'foreign_groups' },
+    });
+    expect(ok(MEMBER, 'bootstrap').me.name).toBe('Member'); // the old link still works
+  });
+
+  it('revokeMember stops the link, but not for yourself', () => {
+    expect(ok(ADMIN, 'revokeMember', { id: ids.member }).member).toMatchObject({ id: ids.member, active: false });
+    expect(call(MEMBER, 'bootstrap').error.code).toBe('unauthorized');
+    expect(call(ADMIN, 'revokeMember', { id: ids.admin }).error).toMatchObject({ code: 'forbidden', details: { reason: 'self' } });
+    expect(ok(ADMIN, 'bootstrap').me.name).toBe('Admin');
+  });
+
+  it("setMemberGroups changes only the admin's groups and keeps at least one", () => {
+    gas.g.members_addToGroup(gas.g.members_findActiveByName('Member')[0], other.id); // a group the admin is not in
+    const gp = ok(ADMIN, 'inviteMember', { name: 'Dana', new_group_name: 'Grandparents' });
+
+    const moved = ok(ADMIN, 'setMemberGroups', { id: ids.member, add: [gp.group.id], remove: [home.id] }).member;
+    expect(moved.groups).toEqual([other.id, gp.group.id]);
+    expect(ok(MEMBER, 'bootstrap').groups.map((g: any) => g.name)).toEqual(['Other family', 'Grandparents']);
+
+    expect(call(ADMIN, 'setMemberGroups', { id: ids.member, add: [other.id] }).error.code).toBe('forbidden');
+    expect(call(ADMIN, 'setMemberGroups', { id: ids.member, remove: [other.id] }).error.code).toBe('forbidden');
+    expect(call(ADMIN, 'setMemberGroups', { id: ids.member, add: 'nope' }).error.code).toBe('invalid');
+    expect(call(ADMIN, 'setMemberGroups', { id: gp.member.id, remove: [gp.group.id] }).error).toMatchObject({
+      code: 'invalid',
+      details: { reason: 'last_group' },
+    });
+    expect(member(gp.member.id).groups).toBe(gp.group.id);
+
+    // Leaving only groups the admin is not in is fine; the member is then out of the admin's reach.
+    expect(ok(ADMIN, 'setMemberGroups', { id: ids.member, remove: [gp.group.id] }).member.groups).toEqual([other.id]);
+    expect(names(ok(ADMIN, 'listMembers').members)).toEqual(['Admin', 'Dana']);
+    expect(call(ADMIN, 'newMemberLink', { id: ids.member }).error.code).toBe('not_found');
+    expect(ok(MEMBER, 'bootstrap').groups.map((g: any) => g.id)).toEqual([other.id]);
+  });
+
+  it('never returns token hashes', () => {
+    const invited = ok(ADMIN, 'inviteMember', { name: 'Noa', new_group_name: 'New' });
+    const responses = [
+      invited,
+      ok(ADMIN, 'listMembers'),
+      ok(ADMIN, 'newMemberLink', { id: invited.member.id }),
+      ok(ADMIN, 'setMemberGroups', { id: invited.member.id, add: [home.id] }),
+      ok(ADMIN, 'revokeMember', { id: invited.member.id }),
+      ok(ADMIN, 'bootstrap'),
+    ];
+    const text = JSON.stringify(responses);
+    expect(text).not.toContain('token_hash');
+    for (const m of sheet('Members').dump()) expect(text).not.toContain(m.token_hash);
   });
 });
 

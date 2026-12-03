@@ -4,6 +4,7 @@ The app is a static website (GitHub Pages). The data lives in your Google Sheet
 **"שוברים שלנו"**, and a small Google Apps Script attached to that sheet is the API.
 The script runs as **you**, so only your Google account ever touches the sheet.
 Each family member gets a personal invite link.
+Only have a phone? See [Setting up from a phone](#setting-up-from-a-phone).
 
 ## 1. Turn on GitHub Pages
 
@@ -55,9 +56,34 @@ and every invite link would stop working.)
    If it opens inside WhatsApp, use *Open in browser*.
 3. Install it: iPhone: *Share ▸ Add to Home Screen*. Android: *⋮ ▸ Install app*.
    If the installed app shows the welcome screen, paste the invite link there once.
-4. Repeat for family members. A new group name creates a new household with its own private vouchers;
-   **Add member to group…** lets someone see more than one group.
-5. Lost phone / link leaked: **Shovarim ▸ Revoke member…**, then invite again.
+4. Everyone else is invited in the app: **Settings ▸ People ▸ Invite**. Pick a group, or
+   **New group…** for a new household with its own private vouchers. **Share** sends the personal link.
+5. Tap a person in **Settings ▸ People** for more:
+   - **New link**: the old link stops working. Use it for a lost phone or a leaked link.
+   - **Groups…**: lets someone see more than one group.
+   - **Revoke**: the link stops working. **New link** gives access again.
+
+Admins manage the people who share a group with them. The sheet menu (**Invite member…**,
+**Add member to group…**, **Revoke member…**) still works on a computer.
+
+## Setting up from a phone
+
+The Google Sheets phone app has no **Extensions** menu and does not show the **Shovarim** menu.
+Use the sheet in the phone's browser as a desktop site instead:
+
+1. Open the sheet in the browser and switch to the desktop site.
+   Android Chrome: **⋮ ▸ Desktop site**. iPhone Safari: **aA ▸ Request Desktop Website**.
+   If the link opens the Sheets app, long-press it and open it in a new browser tab.
+2. In another tab, open the raw
+   [`Code.gs`](https://raw.githubusercontent.com/Yuvalbublil/Shovarim/main/apps-script/dist/Code.gs)
+   and copy it: long-press the text ▸ **Select all** ▸ **Copy**.
+3. In the sheet: **Extensions ▸ Apps Script**. Delete the default `myFunction` lines, paste, and save (💾).
+4. Deploy as described in [step 3](#3-deploy-the-script-as-a-web-app) and copy the Web app URL.
+5. Reload the sheet, then **Shovarim ▸ Setup / repair** ([step 4](#4-connect-the-sheet-to-the-app)).
+6. **Shovarim ▸ Invite member…** for yourself. Copy the link, open it in a normal browser tab
+   (not the desktop site) and add the app to the home screen.
+
+From then on, invites, new links, groups and revoking are all in the app under **Settings ▸ People**.
 
 ## Editing in the sheet
 
@@ -71,6 +97,7 @@ Set `provider_key` on a type only once that provider exists (see [ROADMAP](ROADM
 | What you see | Fix |
 |---|---|
 | "Unexpected response from the server" | The deployment's access is not **Anyone**, or the URL is not the `/exec` one. |
-| "Your invite link is not valid anymore" | The member was revoked, or the `Members` row was deleted. Invite again. |
+| "Your invite link is not valid anymore" | The member was revoked or got a new link, or the `Members` row was deleted. An admin makes a new link in **Settings ▸ People**. |
 | "Missing tab …" | Run **Shovarim ▸ Setup / repair**. |
 | Changes in the script don't show up | Deploy a **new version** of the existing deployment (step 3). |
+| No Shovarim menu / no Extensions menu on the phone | Open the sheet in the browser as a desktop site (see [Setting up from a phone](#setting-up-from-a-phone)). |

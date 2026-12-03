@@ -7,7 +7,7 @@ export const CACHE_MAX_AGE = 1000 * 60 * 60 * 24 * 30; // keep the offline copy 
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Never garbage-collect: there is only one query, and it must survive until the saved copy
+      // Never garbage-collect: there are only two queries (wallet, people), and they must survive until the saved copy
       // is restored. (A finite value above ~24.8 days overflows setTimeout and fires at once.)
       gcTime: Infinity,
       // Show the saved copy immediately (also offline) and refresh in the background.

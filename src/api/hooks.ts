@@ -1,9 +1,20 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { call } from './client.ts';
-import { getSession } from './session.ts';
-import type { Bootstrap, MutationResult, TypeInput, VoucherInput } from './types.ts';
+import { getSession, setSession } from './session.ts';
+import type {
+  Bootstrap,
+  InviteInput,
+  Member,
+  MemberLinkResult,
+  MemberResult,
+  MembersList,
+  MutationResult,
+  TypeInput,
+  VoucherInput,
+} from './types.ts';
 
 export const BOOT_KEY = ['bootstrap'] as const;
+export const MEMBERS_KEY = ['members'] as const;
 
 export function useBootstrap() {
   return useQuery({
@@ -60,3 +71,66 @@ export const useDeleteVoucher = () => useAction<{ id: string }>('deleteVoucher')
 export const useAddType = () => useAction<TypeInput>('addType');
 export const useUpdateType = () => useAction<{ id: string; patch: TypeInput }>('updateType');
 export const useDeleteType = () => useAction<{ id: string }>('deleteType');
+
+/* ---------- People (admins only) ---------- */
+
+/** Everyone who shares a group with the caller, revoked members included. Admins only. */
+export function useMembers() {
+  const { data } = useBootstrap();
+  return useQuery({
+    queryKey: MEMBERS_KEY,
+    queryFn: () => call<MembersList>('listMembers'),
+    enabled: !!getSession() && data?.me.role === 'admin',
+    staleTime: 30_000,
+  });
+}
+
+/** Updates the People list; reloads the wallet data too when groups or memberships changed. */
+function applyMember(qc: QueryClient, member: Member, membershipChanged: boolean) {
+  qc.setQueryData<MembersList>(MEMBERS_KEY, (old) => old && { ...old, members: upsert(old.members, member) });
+  void qc.invalidateQueries({ queryKey: MEMBERS_KEY });
+  if (membershipChanged) void qc.invalidateQueries({ queryKey: BOOT_KEY });
+}
+
+export function useInviteMember() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: InviteInput) => call<MemberLinkResult>('inviteMember', payload),
+    onSuccess: (r) => {
+      // A new group (the caller joined it) shows up at once; the reload fills in the rest.
+      const group = r.group;
+      if (group) {
+        qc.setQueryData<Bootstrap>(BOOT_KEY, (old) =>
+          old && !old.groups.some((g) => g.id === group.id)
+            ? { ...old, groups: [...old.groups, group], me: { ...old.me, groups: [...old.me.groups, group.id] } }
+            : old,
+        );
+      }
+      applyMember(qc, r.member, true);
+    },
+  });
+}
+
+export function useNewMemberLink() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { id: string }) => call<MemberLinkResult>('newMemberLink', payload),
+    onSuccess: (r) => {
+      // A new link for yourself: the old one stops working, so this device switches to the new one.
+      const session = getSession();
+      if (session && qc.getQueryData<Bootstrap>(BOOT_KEY)?.me.id === r.member.id) setSession({ ...session, token: r.token });
+      applyMember(qc, r.member, false);
+    },
+  });
+}
+
+function useMemberAction<P extends object>(action: string, membershipChanged: boolean) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: P) => call<MemberResult>(action, payload),
+    onSuccess: (r) => applyMember(qc, r.member, membershipChanged),
+  });
+}
+
+export const useRevokeMember = () => useMemberAction<{ id: string }>('revokeMember', false);
+export const useSetMemberGroups = () => useMemberAction<{ id: string; add: string[]; remove: string[] }>('setMemberGroups', true);

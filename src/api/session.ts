@@ -45,3 +45,11 @@ export function parseInvite(input: string): Session | null {
   if (!apiUrl || token.length < 32 || !isAllowedApiUrl(apiUrl)) return null;
   return { apiUrl, token };
 }
+
+/**
+ * The personal join link for a token: <app>#/join?api=<web app url>&t=<token> (the inverse of
+ * parseInvite). Built on the device from this app's address and the session's API URL.
+ */
+export function buildInviteLink(apiUrl: string, token: string) {
+  return `${location.origin}${location.pathname}#/join?api=${encodeURIComponent(apiUrl)}&t=${encodeURIComponent(token)}`;
+}
