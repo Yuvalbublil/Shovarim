@@ -6,6 +6,7 @@ The data model already has the hooks the next versions need:
 | Hook | Where | Meaning |
 |---|---|---|
 | `provider_key` | `Types` | Which provider module handles this voucher type (empty = none). |
+| `provider_key` (future column) | `Vouchers` | Per-voucher override of the type's provider, e.g. a Buyme card checked on Multipass. See [Per-type plans](#per-type-plans). |
 | `last_checked_at` | `Vouchers` | When the balance was last checked automatically. |
 | `source` | `Vouchers` | `manual`, `scan`, `import`; later `email`. |
 | `History.kind` | `History` | New kinds: `auto_check`, `import_email`. |
@@ -30,6 +31,115 @@ var PROVIDERS = {
   },
 };
 ```
+
+## Per-type plans
+
+Plans for the types in today's catalog. Nothing here is built yet. The balance pages could not be
+loaded from the research environment (network blocked), so every detail about their forms is marked
+*to check* and must be confirmed by opening the page by hand before a provider is written.
+
+Rules for every provider:
+
+- Act like one careful person: one request per voucher, at most once a day, one voucher at a time
+  with a pause between them. Stop at the first error or captcha and mark the voucher "check by hand".
+- Read the site's terms of use first. If they forbid automated access, the provider keeps only
+  `normalizeCode`, `balanceUrl` and `parseEmail`.
+- Never solve or bypass a visible captcha. The home-server browser is for pages that need
+  JavaScript, not for beating bot checks.
+- Codes, PINs and per-voucher links are secrets: not logged, not in History notes, not in this repo.
+  A code inside a URL ends up in browser history, so the app prefers "copy code, then open the page"
+  over deep links that carry the code.
+- Each provider declares `runner: 'gas'` (daily Apps Script trigger, `UrlFetchApp`) or `'home'`
+  (home-server Playwright with the `service` token). Each side only runs its own providers.
+
+| Type | `provider_key` | Balance page | Planned runner | Capabilities |
+|---|---|---|---|---|
+| Good Pharm | `multipass` | `multipass.co.il/GetBalance` | home server (to check) | all four |
+| Chef Zone, All in Zone | `mltp` | `htz.mltp.co.il/Ballance` | home server (to check) | all four |
+| Buyme | `buyme` (some cards `multipass`) | own link per voucher | home server (to check) | all four |
+| רעיונית | `raayonit` | none known | manual | `normalizeCode`, `parseEmail` |
+| Carrefour (planned) | `carrefour` | unknown | manual | `normalizeCode` later |
+
+### Good Pharm (`multipass`)
+
+- Page: `https://multipass.co.il/GetBalance`. Not checked. To check: card number only, or also a
+  CVV / PIN / ID number; reCAPTCHA or not; plain HTML form post or a JS app calling a JSON endpoint.
+- Runner: a plain form without a captcha fits `UrlFetchApp` (GET the page for any form token, then
+  POST). A JS-only page or an invisible bot check needs the home server. Default plan: home server.
+- `normalizeCode`: digits only. The length check waits until the card format is known.
+- `balanceUrl`: the plain page. A parameter that pre-fills the card is not known (to check).
+- `parseEmail`: company holiday-gift emails and Multipass card emails. Query idea:
+  `(multipass OR מולטיפס OR "multipass.co.il")`. Sender domains to check.
+- A payment gateway's developer docs (Hyp) list Multipass as the issuer of several Israeli gift-card
+  brands, so this module may later serve more types (seen in a search summary, not verified).
+
+### Chef Zone and All in Zone (`mltp`)
+
+- Both use `https://htz.mltp.co.il/Ballance`, a Multipass white-label site. Not checked.
+- One `mltp` provider for both types. It reads the site from the type's `balance_url`, so another
+  `*.mltp.co.il` site needs a new type, not new code.
+- If the form and its backend match `multipass.co.il` (to check), `mltp` and `multipass` share one
+  implementation with two base URLs. Runner as for Multipass.
+- `parseEmail` query idea: `("mltp.co.il" OR "Chef Zone" OR "All in Zone")`.
+
+### Buyme (`buyme`)
+
+- Each voucher has its own link `https://buyme.co.il/<short-id>`, kept in `Vouchers.link`. Anyone
+  with the link can open the voucher, so the link is handled like a code.
+- `checkBalance` opens the voucher's own link and reads the balance: no form, nothing typed.
+  Not checked: whether the page is server-rendered (then `UrlFetchApp` can read it) or a JS app
+  (home server), and whether it shows the remaining balance or only the original amount.
+- `normalizeCode`: strip spaces and dashes (`0000-0000-0000-0000` becomes `0000000000000000`) and
+  expect 16 digits. The app shows it grouped 4-4-4-4.
+- `balanceUrl`: the voucher's link, as V1 already does through `url_per_voucher`.
+- `parseEmail`: Buyme gift emails carry the voucher link, the amount and the sender's greeting.
+  Take the link, plus code, amount and expiry when present. When the email has no code, dedupe on
+  the link. Query idea: `(from:buyme.co.il OR "buyme.co.il/")`; the body match also catches emails
+  that family members forward to the plus-address.
+- Some Buyme cards are redeemed and checked on `multipass.co.il/GetBalance` instead. See below.
+
+### Per-voucher provider override
+
+- Future optional column `Vouchers.provider_key`. Empty means "use the type's provider"; a value
+  wins over the type's. Setup adds the column like any other new column.
+- Example: a Buyme card that is checked on Multipass gets `multipass`, while its type stays Buyme,
+  so it still shows and filters as Buyme.
+- `parseEmail` can set it when an email points to `multipass.co.il` rather than a `buyme.co.il`
+  link (how those emails look is to check).
+- In the app: a "checked on" choice in the voucher form, shown only for types where it matters.
+
+### רעיונית (`raayonit`)
+
+- No balance page known. Codes are 7 digits.
+- The same Hyp docs list רעיונית among Multipass-issued brands (search summary, not verified).
+  To check by hand, with the owner's own card: does `multipass.co.il/GetBalance` accept a
+  רעיונית code? If yes, the type uses `multipass` and needs no module of its own.
+- Until then: manual only. `normalizeCode`: digits only, exactly 7, warn otherwise.
+- `parseEmail`: company gift emails. Query idea: `(רעיונית OR raayonit)`.
+
+### Carrefour (`carrefour`, planned type)
+
+- Israeli Carrefour gift cards. Balance page and card format unknown. Not checked.
+- First add the type by hand in the app. The back of a card or its receipt usually names the
+  balance site or phone line; choose a runner once that is known.
+- `parseEmail` query idea: `(carrefour OR קרפור) ("כרטיס מתנה" OR "gift card" OR "תו קנייה")`.
+
+### Order of work
+
+1. `buyme.normalizeCode` and `buyme.parseEmail`. They need no site automation, Buyme vouchers
+   usually arrive by email, and the saved link already makes a manual check one tap. Easy to unit-test
+   with fake emails.
+2. The `Vouchers.provider_key` override. A small schema change that must exist before any checker,
+   or Buyme-on-Multipass cards would be checked on the wrong site.
+3. `multipass`: `normalizeCode` and `balanceUrl`, then `checkBalance` on the home server. One module
+   covers Good Pharm, Buyme-on-Multipass cards and maybe רעיונית.
+4. `mltp` on the same code, with the site taken from `balance_url` (Chef Zone, All in Zone).
+5. `buyme.checkBalance` (open the voucher link), once the page layout is known.
+6. `raayonit` and `carrefour`: `normalizeCode` now, a checker only after a public balance page is
+   found and its terms allow it.
+
+Before each `checkBalance`, open the page by hand once, record the fields, captcha and terms here,
+and replace the *to check* marks.
 
 ## 1. Automatic balance check
 
@@ -65,7 +175,7 @@ that scan from the phone screen.
 ## 5. More voucher types
 
 Carrefour and others are added from the app's **Types** screen. When their sites allow it, they
-get a provider.
+get a provider (see [Per-type plans](#per-type-plans)).
 
 ## Ideas
 
