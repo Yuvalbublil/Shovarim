@@ -1,0 +1,19 @@
+node_modules/
+dist/
+dev-dist/
+test-results/
+*.tsbuildinfo
+
+# Apps Script deployment config (contains your script id)
+.clasp.json
+apps-script/.clasp.json
+
+# Secrets and local files — never commit
+.env
+.env.*
+*.local
+*.local.*
+
+# Never commit exported voucher data
+*.csv
+*.xlsx
