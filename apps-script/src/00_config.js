@@ -1,0 +1,79 @@
+/**
+ * Shovarim backend — Google Apps Script bound to the "שוברים שלנו" spreadsheet.
+ *
+ * All files in this folder share one global scope (Apps Script V8 runtime).
+ * Keep to ES2017 syntax (no `?.` / `??`) so it runs everywhere.
+ */
+
+var API_VERSION = 1;
+
+/** Default address of the hosted app (GitHub Pages). Can be changed in Shovarim ▸ Setup. */
+var DEFAULT_APP_URL = 'https://yuvalbublil.github.io/shovarim/';
+
+/**
+ * Spreadsheet schema: tab name -> ordered [column, kind] pairs.
+ * kind: 'text' (stored as plain text so long codes keep every digit),
+ *       'date' (ISO yyyy-mm-dd, stored as plain text),
+ *       'number', 'bool'.
+ * New columns can be appended safely: Shovarim ▸ Setup adds missing ones.
+ */
+var SCHEMA = {
+  Types: [
+    ['id', 'text'],
+    ['name_he', 'text'],
+    ['name_en', 'text'],
+    ['balance_url', 'text'],
+    ['url_per_voucher', 'bool'],
+    ['color', 'text'],
+    ['notes', 'text'],
+    ['provider_key', 'text'], // future: scraping / email-import providers
+    ['created_by', 'text'],
+    ['created_at', 'text'],
+    ['updated_at', 'text'],
+    ['deleted', 'bool'],
+  ],
+  Groups: [
+    ['id', 'text'],
+    ['name', 'text'],
+    ['created_at', 'text'],
+  ],
+  Members: [
+    ['id', 'text'],
+    ['name', 'text'],
+    ['role', 'text'], // admin | member
+    ['groups', 'text'], // comma-separated group ids
+    ['token_hash', 'text'], // SHA-256 of the invite token; the token itself is never stored
+    ['active', 'bool'],
+    ['created_at', 'text'],
+  ],
+  Vouchers: [
+    ['id', 'text'],
+    ['group_id', 'text'],
+    ['type_id', 'text'],
+    ['code', 'text'],
+    ['pin', 'text'],
+    ['balance', 'number'], // empty = unknown
+    ['original_amount', 'number'],
+    ['expiry', 'date'],
+    ['link', 'text'], // per-voucher link, overrides the type's balance_url
+    ['notes', 'text'],
+    ['status', 'text'], // active | archived | deleted
+    ['source', 'text'], // manual | scan | import (future: email)
+    ['created_by', 'text'],
+    ['created_at', 'text'],
+    ['updated_by', 'text'],
+    ['updated_at', 'text'],
+    ['last_checked_at', 'text'], // future: automatic balance checks
+  ],
+  History: [
+    ['id', 'text'],
+    ['voucher_id', 'text'],
+    ['kind', 'text'], // create | use | set_balance | edit | archive | restore | delete
+    ['amount', 'number'], // balance change (negative when used)
+    ['balance_after', 'number'],
+    ['date', 'date'], // when it happened (may be in the past)
+    ['note', 'text'],
+    ['member_id', 'text'],
+    ['at', 'text'], // when it was recorded
+  ],
+};
