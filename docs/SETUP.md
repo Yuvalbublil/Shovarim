@@ -10,7 +10,7 @@ Only have a phone? See [Setting up from a phone](#setting-up-from-a-phone).
 
 1. In the GitHub repo: **Settings ▸ Pages ▸ Build and deployment ▸ Source: GitHub Actions**.
 2. Merge the work into `main` (or push to `main`). The **Test & deploy** workflow builds and
-   publishes the app to `https://yuvalbublil.github.io/shovarim/`.
+   publishes the app to `https://yuvalbublil.github.io/Shovarim/`.
 
 ## 2. Add the script to the sheet
 
@@ -46,7 +46,7 @@ and every invite link would stop working.)
 
 1. Reload the sheet. A **Shovarim** menu appears (next to *Help*).
 2. **Shovarim ▸ Setup / repair**:
-   - *App URL*: keep `https://yuvalbublil.github.io/shovarim/`.
+   - *App URL*: keep `https://yuvalbublil.github.io/Shovarim/`.
    - *Web app URL*: paste the `/exec` URL from step 3.
 
 ## 5. Invite people

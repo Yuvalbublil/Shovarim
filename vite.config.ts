@@ -8,8 +8,8 @@ import { fakeApiPlugin } from './dev/vite-fake-api.ts';
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
 export default defineConfig({
-  // Served from https://<user>.github.io/shovarim/
-  base: '/shovarim/',
+  // Served from https://<user>.github.io/Shovarim/
+  base: '/Shovarim/',
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),

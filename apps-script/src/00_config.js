@@ -8,7 +8,7 @@
 var API_VERSION = 1;
 
 /** Default address of the hosted app (GitHub Pages). Can be changed in Shovarim ▸ Setup. */
-var DEFAULT_APP_URL = 'https://yuvalbublil.github.io/shovarim/';
+var DEFAULT_APP_URL = 'https://yuvalbublil.github.io/Shovarim/';
 
 /**
  * Spreadsheet schema: tab name -> ordered [column, kind] pairs.

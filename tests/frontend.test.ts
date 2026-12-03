@@ -122,7 +122,7 @@ describe('invite links', () => {
   });
 
   it('parses full links and bare query strings', () => {
-    const link = `https://yuvalbublil.github.io/shovarim/#/join?api=${encodeURIComponent(api)}&t=${token}`;
+    const link = `https://yuvalbublil.github.io/Shovarim/#/join?api=${encodeURIComponent(api)}&t=${token}`;
     expect(parseInvite(link)).toEqual({ apiUrl: api, token });
     expect(parseInvite(`api=${encodeURIComponent('/fake-api/exec')}&t=${token}`)).toEqual({ apiUrl: '/fake-api/exec', token });
   });

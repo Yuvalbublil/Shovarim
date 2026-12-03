@@ -9,7 +9,7 @@ import { he } from '../../src/i18n/he.ts';
 import { en } from '../../src/i18n/en.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const BASE = process.env.BASE_URL || 'http://localhost:5173/shovarim/';
+const BASE = process.env.BASE_URL || 'http://localhost:5173/Shovarim/';
 const PREVIEW = process.env.PREVIEW_URL || '';
 const SHOTS = process.env.SHOTS || 'test-results/e2e';
 mkdirSync(SHOTS, { recursive: true });
