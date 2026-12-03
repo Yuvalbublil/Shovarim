@@ -67,6 +67,7 @@ var SCHEMA = {
     ['updated_by', 'text'],
     ['updated_at', 'text'],
     ['last_checked_at', 'text'], // future: automatic balance checks
+    ['barcode_format', 'text'], // how to show the code at the register: ean_13, code_128, qr_code… ('' = automatic)
   ],
   History: [
     ['id', 'text'],
@@ -952,7 +953,19 @@ function util_has(obj, key) {
 // ===== vouchers.js =====
 /** Vouchers and their balance history. Every voucher belongs to one group. */
 
-var VOUCHER_EDITABLE = ['type_id', 'code', 'pin', 'original_amount', 'expiry', 'link', 'notes', 'group_id'];
+var VOUCHER_EDITABLE = ['type_id', 'code', 'pin', 'original_amount', 'expiry', 'link', 'notes', 'group_id', 'barcode_format'];
+
+/** Barcode formats the app can show at the register (names as the app's scanner reports them). */
+var BARCODE_FORMATS = [
+  'ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar',
+  'qr_code', 'data_matrix', 'pdf417', 'aztec',
+];
+
+/** A known format name, or '' (= the app picks one) for anything else. */
+function vouchers_barcodeFormat_(value) {
+  var f = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
+  return BARCODE_FORMATS.indexOf(f) >= 0 ? f : '';
+}
 
 function vouchers_find_(member, id) {
   var all = db_readAll('Vouchers');
@@ -1016,6 +1029,7 @@ function vouchers_fields_(member, p) {
   if (util_has(p, 'expiry')) f.expiry = util_date(p.expiry, 'expiry');
   if (util_has(p, 'link')) f.link = util_url(p.link, 'link');
   if (util_has(p, 'notes')) f.notes = util_str(p.notes, 'notes', { max: 2000 });
+  if (util_has(p, 'barcode_format')) f.barcode_format = vouchers_barcodeFormat_(p.barcode_format);
   return f;
 }
 
@@ -1046,6 +1060,7 @@ function action_addVoucher(member, p) {
     updated_by: member.id,
     updated_at: now,
     last_checked_at: '',
+    barcode_format: f.barcode_format || '',
   };
   db_insert('Vouchers', v);
   var h = vouchers_log_(member, v.id, 'create', balance, balance, util_todayIso(), '');
@@ -1056,9 +1071,14 @@ function action_updateVoucher(member, p) {
   var v = vouchers_find_(member, util_str(p.id, 'id', { required: true, max: 40 }));
   var f = vouchers_fields_(member, p.patch || {});
   var changed = Object.keys(f).filter(function (k) {
-    return VOUCHER_EDITABLE.indexOf(k) >= 0 && f[k] !== v[k];
+    // A column added later (barcode_format) reads as missing until Setup / repair is run.
+    return VOUCHER_EDITABLE.indexOf(k) >= 0 && f[k] !== (v[k] === undefined ? '' : v[k]);
   });
   if (!changed.length) return { voucher: db_clean(v), history: [] };
+  // How the code is shown at the register is a display choice, not an edit: no history entry.
+  if (changed.length === 1 && changed[0] === 'barcode_format') {
+    return { voucher: db_clean(db_update('Vouchers', v, { barcode_format: f.barcode_format })), history: [] };
+  }
   var keyChanged = changed.some(function (k) {
     return k === 'code' || k === 'group_id' || k === 'type_id';
   });
@@ -1126,4 +1146,4 @@ function action_deleteVoucher(member, p) {
 // ===== generated =====
 // Written by npm run gas:bundle from a hash of apps-script/src. The app compares it with its own
 // build to tell admins when this script needs an update.
-var SCRIPT_BUILD = '3dd653de715b';
+var SCRIPT_BUILD = 'ac617e047916';

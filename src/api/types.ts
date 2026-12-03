@@ -43,6 +43,9 @@ export interface Voucher {
   updated_by: string;
   updated_at: string;
   last_checked_at: string;
+  /** How to show the code at the register (scanner names: ean_13, code_128, qr_code…); '' = automatic.
+   *  Missing from scripts older than this column. */
+  barcode_format?: string;
 }
 
 export type HistoryKind = 'create' | 'use' | 'set_balance' | 'edit' | 'archive' | 'restore' | 'delete';
@@ -133,6 +136,7 @@ export interface VoucherInput {
   link?: string;
   notes?: string;
   source?: 'manual' | 'scan';
+  barcode_format?: string;
   allowDuplicate?: boolean;
 }
 

@@ -64,6 +64,7 @@ var SCHEMA = {
     ['updated_by', 'text'],
     ['updated_at', 'text'],
     ['last_checked_at', 'text'], // future: automatic balance checks
+    ['barcode_format', 'text'], // how to show the code at the register: ean_13, code_128, qr_code… ('' = automatic)
   ],
   History: [
     ['id', 'text'],

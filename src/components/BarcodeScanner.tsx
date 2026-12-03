@@ -19,8 +19,14 @@ const FORMATS = [
   'aztec',
 ] as const;
 
+/** `format` is the scanner's name for the symbology: 'ean_13', 'qr_code', 'code_128'… */
+export interface Detected {
+  rawValue: string;
+  format: string;
+}
+
 interface Detector {
-  detect(source: ImageBitmapSource): Promise<{ rawValue: string }[]>;
+  detect(source: ImageBitmapSource): Promise<Detected[]>;
 }
 
 let detectorPromise: Promise<Detector> | null = null;
@@ -43,19 +49,25 @@ export function getDetector(): Promise<Detector> {
   return detectorPromise;
 }
 
-export async function detectInImage(file: Blob): Promise<string | null> {
+export async function detectInImage(file: Blob): Promise<Detected | null> {
   const detector = await getDetector();
   const bitmap = await createImageBitmap(file);
   try {
     const found = await detector.detect(bitmap);
-    return found.length ? found[0].rawValue : null;
+    return found.length ? found[0] : null;
   } finally {
     bitmap.close();
   }
 }
 
 /** Full-screen camera scanner with a "from photo" fallback (handy for Buyme screenshots). */
-export function BarcodeScanner({ onDetected, onClose }: { onDetected: (value: string) => void; onClose: () => void }) {
+export function BarcodeScanner({
+  onDetected,
+  onClose,
+}: {
+  onDetected: (value: string, format: string) => void;
+  onClose: () => void;
+}) {
   const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -64,10 +76,10 @@ export function BarcodeScanner({ onDetected, onClose }: { onDetected: (value: st
   const [busy, setBusy] = useState(false);
   const doneRef = useRef(false);
 
-  const finish = (value: string) => {
+  const finish = (found: Detected) => {
     if (doneRef.current) return;
     doneRef.current = true;
-    onDetected(value.trim());
+    onDetected(found.rawValue.trim(), found.format || '');
   };
 
   useEffect(() => {
@@ -89,7 +101,7 @@ export function BarcodeScanner({ onDetected, onClose }: { onDetected: (value: st
           try {
             if (video.readyState >= 2) {
               const found = await detector.detect(video);
-              if (found.length) return finish(found[0].rawValue);
+              if (found.length) return finish(found[0]);
             }
           } catch {
             /* keep trying */
@@ -113,8 +125,8 @@ export function BarcodeScanner({ onDetected, onClose }: { onDetected: (value: st
     setBusy(true);
     setMessage('');
     try {
-      const value = await detectInImage(file);
-      if (value) finish(value);
+      const found = await detectInImage(file);
+      if (found) finish(found);
       else setMessage(t('scan.notFound'));
     } catch {
       setMessage(t('scan.notFound'));

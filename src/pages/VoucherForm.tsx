@@ -35,6 +35,8 @@ export function VoucherForm({ mode }: { mode: 'new' | 'edit' }) {
   const [notes, setNotes] = useState(existing?.notes || '');
   const [groupId, setGroupId] = useState(existing?.group_id || data.me.groups[0] || '');
   const [source, setSource] = useState<'manual' | 'scan'>('manual');
+  // The symbology the code was scanned in, so the register screen can show the same kind of barcode.
+  const [barcodeFormat, setBarcodeFormat] = useState(existing?.barcode_format || '');
   const [scanning, setScanning] = useState(false);
   const [addingType, setAddingType] = useState(false);
   const [error, setError] = useState('');
@@ -60,7 +62,7 @@ export function VoucherForm({ mode }: { mode: 'new' | 'edit' }) {
     );
   }
 
-  const onScanned = (value: string) => {
+  const onScanned = (value: string, format: string) => {
     setScanning(false);
     if (/^https?:\/\//i.test(value)) {
       // QR codes on digital vouchers (e.g. Buyme) are often a link to the voucher page.
@@ -69,6 +71,7 @@ export function VoucherForm({ mode }: { mode: 'new' | 'edit' }) {
     } else {
       setCode(value);
       setSource('scan');
+      setBarcodeFormat(format);
     }
   };
 
@@ -95,6 +98,7 @@ export function VoucherForm({ mode }: { mode: 'new' | 'edit' }) {
       link: fixedLink,
       notes: notes.trim(),
       group_id: groupId,
+      barcode_format: barcodeFormat,
     };
     try {
       if (existing) {

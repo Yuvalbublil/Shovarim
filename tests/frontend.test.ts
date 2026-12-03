@@ -9,6 +9,19 @@ import { CODE_GS_URL, scriptOutdated } from '../src/lib/scriptUpdate.ts';
 import { scriptBuildId } from '../scripts/script-build.mjs';
 import { daysUntil, formatDate, formatMoney, parseAmount, todayIso } from '../src/lib/format.ts';
 import { buildWallet, expiryState, matchesSearch, typeName, voucherLink } from '../src/lib/vouchers.ts';
+import {
+  BARCODE_FORMATS,
+  barcodeText,
+  canEncode,
+  defaultFormat,
+  groupCode,
+  gtinCheckOk,
+  isLinear,
+  linearFormat,
+  toScannerFormat,
+  toWriterFormat,
+  upcEToUpcA,
+} from '../src/lib/barcode.ts';
 
 const TODAY = '2026-12-03';
 
@@ -23,7 +36,8 @@ function voucher(p: Partial<Voucher>): Voucher {
   n++;
   return {
     id: `v${n}`, group_id: 'g1', type_id: 't1', code: `100${n}`, pin: '', balance: 10, original_amount: 10, expiry: '', link: '',
-    notes: '', status: 'active', source: 'manual', created_by: '', created_at: '', updated_by: '', updated_at: `2026-01-0${n % 9}`, last_checked_at: '', ...p,
+    notes: '', status: 'active', source: 'manual', created_by: '', created_at: '', updated_by: '', updated_at: `2026-01-0${n % 9}`, last_checked_at: '',
+    barcode_format: '', ...p,
   };
 }
 
@@ -128,6 +142,81 @@ describe('vouchers', () => {
     expect(w).toMatchObject({ total: 219.6, activeCount: 5, unknownCount: 1, soonCount: 1 });
     expect(buildWallet(vs, [t1, t2], { groupId: 'g2' }).total).toBe(7);
     expect(buildWallet(vs, [t1, t2], { query: 'buyme' }).sections).toHaveLength(1);
+  });
+});
+
+describe('barcode at the register', () => {
+  const v = (code: string, barcode_format = '', link = '') => ({ code, barcode_format, link });
+
+  it('checks EAN / UPC check digits', () => {
+    expect(gtinCheckOk('4006381333931')).toBe(true); // EAN-13
+    expect(gtinCheckOk('4006381333932')).toBe(false);
+    expect(gtinCheckOk('96385074')).toBe(true); // EAN-8
+    expect(gtinCheckOk('036000291452')).toBe(true); // UPC-A
+    expect(gtinCheckOk('036000291453')).toBe(false);
+    expect(gtinCheckOk('12a4')).toBe(false);
+    expect(upcEToUpcA('01234565')).toBe('012345000065');
+    expect(canEncode('UPCE', '01234565')).toBe(true);
+    expect(canEncode('UPCE', '01234566')).toBe(false);
+  });
+
+  it('maps scanner names to writer names', () => {
+    expect(toWriterFormat('ean_13')).toBe('EAN13');
+    expect(toWriterFormat('QR_CODE')).toBe('QRCode');
+    expect(toWriterFormat('aztec')).toBe('Aztec');
+    expect(toWriterFormat('maxicode')).toBeNull();
+    expect(toWriterFormat('')).toBeNull();
+    expect(toWriterFormat(undefined)).toBeNull();
+    expect(toScannerFormat('Code128')).toBe('code_128');
+    expect(toScannerFormat('QRCode')).toBe('qr_code');
+    expect(BARCODE_FORMATS).toEqual(['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar', 'qr_code', 'data_matrix', 'pdf417', 'aztec']);
+    expect(isLinear('EAN13')).toBe(true);
+    expect(isLinear('Code128')).toBe(true);
+    expect(isLinear('QRCode')).toBe(false);
+    expect(isLinear('PDF417')).toBe(false);
+  });
+
+  it('picks a format from the shape of the code', () => {
+    expect(defaultFormat(v('4006381333931'))).toBe('EAN13');
+    expect(defaultFormat(v('4006381333932'))).toBe('Code128'); // bad check digit
+    expect(defaultFormat(v('96385074'))).toBe('EAN8');
+    expect(defaultFormat(v('036000291452'))).toBe('UPCA');
+    expect(defaultFormat(v('120000000-0001'))).toBe('Code128');
+    expect(defaultFormat(v('ABC 123'))).toBe('Code128');
+    expect(defaultFormat(v('שובר-1'))).toBe('QRCode'); // not ASCII: no bars
+    expect(defaultFormat(v('', '', ''))).toBeNull();
+  });
+
+  it('respects the stored format when it fits the code', () => {
+    expect(defaultFormat(v('4006381333931', 'qr_code'))).toBe('QRCode');
+    expect(defaultFormat(v('4006381333931', 'code_128'))).toBe('Code128');
+    expect(defaultFormat(v('1234', 'itf'))).toBe('ITF');
+    expect(defaultFormat(v('123', 'itf'))).toBe('Code128'); // ITF needs an even number of digits
+    expect(defaultFormat(v('4006381333932', 'ean_13'))).toBe('Code128');
+    expect(defaultFormat(v('4006381333931', 'nonsense'))).toBe('EAN13');
+    expect(defaultFormat(v('A12B', 'codabar'))).toBe('Codabar');
+  });
+
+  it('shows a QR of the link when there is no code', () => {
+    expect(defaultFormat(v('', '', 'https://buyme.co.il/x'))).toBe('QRCode');
+    expect(defaultFormat(v('', 'ean_13', 'https://buyme.co.il/x'))).toBe('QRCode');
+    expect(barcodeText(v('', '', ' https://buyme.co.il/x '))).toBe('https://buyme.co.il/x');
+    expect(linearFormat(v('', '', 'https://buyme.co.il/x'))).toBeNull();
+    expect(barcodeText(v('1234 5678', '', 'https://x'))).toBe('12345678');
+  });
+
+  it('chooses the bars for the Barcode option', () => {
+    expect(linearFormat(v('4006381333931', 'qr_code'))).toBe('EAN13');
+    expect(linearFormat(v('4006381333931', 'code_128'))).toBe('Code128');
+    expect(linearFormat(v('1234', 'data_matrix'))).toBe('Code128');
+    expect(linearFormat(v('שובר'))).toBeNull();
+  });
+
+  it('groups 16-digit card numbers by four', () => {
+    expect(groupCode('9376000000000001')).toBe('9376 0000 0000 0001');
+    expect(groupCode('9376-0000-0000-0001')).toBe('9376 0000 0000 0001');
+    expect(groupCode('4006381333931')).toBe('4006381333931');
+    expect(groupCode('ABCD1234ABCD1234')).toBe('ABCD1234ABCD1234');
   });
 });
 

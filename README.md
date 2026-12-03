@@ -8,6 +8,8 @@ data in your own Google Sheet.
   Anyone can add a type; admins edit or delete.
 - **Group wallets.** Vouchers belong to a household group, and only its members see them.
 - **Scan to add.** Read the barcode or QR with the camera, or from a photo or screenshot.
+- **Show at the register.** The voucher page shows the code as a big barcode or QR for the cashier
+  to scan, with the PIN. It uses the format the code was scanned in, and works offline.
 - **Usage history.** Log "used ₪35", or override with "₪50 left" when you forgot to log.
   Every change is recorded with who made it and when.
 - **Expiry tracking.** Badges for vouchers expiring soon or already expired. Per-voucher links
