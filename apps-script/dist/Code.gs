@@ -410,7 +410,8 @@ function db_clean(obj) {
  *
  * A scan reads the Hever voucher emails it has not seen yet. Vouchers of a known type are added
  * at once; the rest wait in the EmailImports tab as suggestions until an admin picks a type or
- * ignores them. Emails with the "used" label become archived vouchers.
+ * ignores them. A suggestion of a suggested built-in brand (HEVER_HINTS with auto: false) can be
+ * added in one tap, which creates that type. Emails with the "used" label become archived vouchers.
  */
 
 var GMAIL_HEVER_QUERY = 'from:(webmaster@icmega.org OR webmaster@icmega.co.il) subject:כרטיס has:attachment';
@@ -617,7 +618,11 @@ function gmail_addVoucher_(ctx, row, type, groupId) {
   return voucher;
 }
 
-/** Creates a type from a built-in hint (Good Pharm, Carrefour) the first time one is needed. */
+/**
+ * Creates a type from a built-in hint the first time one is needed: by the scan for the auto
+ * hints (Good Pharm, Carrefour), by the admin's one tap for the suggested ones. Its email_match is
+ * the hint's keywords, so the next scans add the brand's vouchers by themselves.
+ */
 function gmail_typeFromHint_(member, hint, types) {
   var now = util_nowIso();
   var t = {
@@ -648,7 +653,7 @@ function gmail_item_(row) {
 
 /** A hint's type was deleted on purpose: do not bring it back. */
 function gmail_hintDeleted_(hint, types) {
-  var words = hint.keywords.map(hever_norm_);
+  var words = hever_hintWords_(hint);
   return types.some(function (t) {
     return (
       t.deleted &&
@@ -657,6 +662,39 @@ function gmail_hintDeleted_(hint, types) {
       })
     );
   });
+}
+
+/**
+ * The suggested type for a waiting voucher name, as the app shows it: { key, name_he, name_en,
+ * color, default_amount, default_expiry, keywords }, or null (no hint, or its type was deleted).
+ * Worked out on every read, so suggestions saved before a hint existed get it too.
+ */
+function gmail_suggestedHint_(title, types) {
+  var hint = hever_matchType_(title, types).hint;
+  if (!hint || gmail_hintDeleted_(hint, types)) return null;
+  return {
+    key: hint.key,
+    name_he: hint.name_he,
+    name_en: hint.name_en,
+    color: hint.color,
+    default_amount: hint.default_amount,
+    default_expiry: hint.default_expiry,
+    keywords: hint.keywords.slice(),
+  };
+}
+
+/** A waiting (or ignored) suggestion for the app, with its suggested type. */
+function gmail_suggestion_(row, types) {
+  var item = gmail_item_(row);
+  item.hint = gmail_suggestedHint_(row.title, types);
+  return item;
+}
+
+function gmail_hintByKey_(key) {
+  for (var i = 0; i < HEVER_HINTS.length; i++) {
+    if (HEVER_HINTS[i].key === key) return HEVER_HINTS[i];
+  }
+  return null;
 }
 
 /* ---------- actions (admins only) ---------- */
@@ -704,7 +742,9 @@ function action_gmailScan(member, p) {
     var place = function (row) {
       var match = hever_matchType_(row.title, types);
       var type = match.type;
-      if (!type && match.hint && !gmail_hintDeleted_(match.hint, types)) {
+      // Only the auto hints create their type unasked. A suggested hint's voucher waits for the
+      // admin, who may not want that brand in the wallet at all.
+      if (!type && match.hint && match.hint.auto && !gmail_hintDeleted_(match.hint, types)) {
         type = gmail_typeFromHint_(member, match.hint, types);
         createdTypes.push(db_clean(type));
       }
@@ -792,22 +832,28 @@ function action_gmailScan(member, p) {
   });
 }
 
-/** Suggestions waiting for a type, and the ones that were ignored. */
+/** Suggestions waiting for a type, and the ones that were ignored; each with its suggested type (`hint`). */
 function action_gmailImports(member) {
   auth_requireAdmin(member);
   gmail_requireTab_();
+  var types = db_readAll('Types');
   var items = db_readAll('EmailImports')
     .filter(function (r) {
       return (r.status === 'pending' || r.status === 'ignored') && auth_inGroup(member, r.group_id);
     })
-    .map(gmail_item_);
+    .map(function (r) {
+      return gmail_suggestion_(r, types);
+    });
   return { items: items, usedLabel: GMAIL_USED_LABEL };
 }
 
 /**
- * Acts on suggestions: { ids, action: 'add' | 'ignore' | 'restore', type_id?, group_id?, remember? }.
+ * Acts on suggestions: { ids, action: 'add' | 'ignore' | 'restore', type_id?, hint?, group_id?, remember? }.
  * 'add' files them under `type_id`; `remember` (a word from the name) is added to the type's
  * email_match so the next scan recognizes such vouchers by itself.
+ * Or 'add' with `hint` (a HEVER_HINTS key) instead of `type_id`: files them under that built-in
+ * type, created from the hint when there is none yet; `remember` is not needed, the hint's
+ * keywords already are the type's email words. The type comes back in `type`.
  */
 function action_gmailResolve(member, p) {
   auth_requireAdmin(member);
@@ -830,17 +876,33 @@ function action_gmailResolve(member, p) {
   if (action === 'ignore' || action === 'restore') {
     var from = action === 'ignore' ? 'pending' : 'ignored';
     var to = action === 'ignore' ? 'ignored' : 'pending';
+    // The app puts these items in place of its copies, so they keep their suggested type.
+    var allTypes = db_readAll('Types');
     rows.forEach(function (r) {
       if (r.status !== from) return;
-      out.items.push(gmail_item_(db_update('EmailImports', r, { status: to, resolved_by: member.id, resolved_at: now })));
+      out.items.push(gmail_suggestion_(db_update('EmailImports', r, { status: to, resolved_by: member.id, resolved_at: now }), allTypes));
     });
     return out;
   }
 
-  var type = types_find_(util_str(p.type_id, 'type_id', { required: true, max: 40 }), false);
+  var typeId = util_str(p.type_id, 'type_id', { max: 40 });
+  var hintKey = util_str(p.hint, 'hint', { max: 40 });
+  if (!typeId && !hintKey) throw new ApiError('invalid', 'type_id: required', { field: 'type_id', reason: 'required' });
+  if (typeId && hintKey) throw new ApiError('invalid', 'hint: not_with_type_id', { field: 'hint', reason: 'not_with_type_id' });
   var groupId = util_str(p.group_id, 'group_id', { max: 40 });
   if (groupId) auth_requireGroup(member, groupId);
-  var remember = util_str(p.remember, 'remember', { max: 100 });
+  var type;
+  if (hintKey) {
+    var hint = gmail_hintByKey_(hintKey);
+    if (!hint) throw new ApiError('invalid', 'hint: unknown', { field: 'hint', reason: 'unknown' });
+    // The admin asked for this type, so it is created even if an earlier one was deleted.
+    var types = db_readAll('Types');
+    type = hever_hintType_(hint, types) || gmail_typeFromHint_(member, hint, types);
+    out.type = db_clean(type);
+  } else {
+    type = types_find_(typeId, false);
+  }
+  var remember = hintKey ? '' : util_str(p.remember, 'remember', { max: 100 });
   if (remember) {
     var words = types_cleanMatch_((type.email_match ? type.email_match + ', ' : '') + remember);
     if (words.length > 300) throw new ApiError('invalid', 'remember: too_long', { field: 'remember', reason: 'too_long' });
@@ -901,12 +963,20 @@ function menu_gmail() {
  */
 
 /**
- * Voucher types the import knows without being taught. When no type in the sheet matches, the
- * import creates the type from these values.
+ * Voucher types the import knows without being taught: brands that come up often on Hever.
+ *   auto: true   the scan creates the type from these values the first time one of its vouchers
+ *                arrives and adds the voucher (Good Pharm, Carrefour);
+ *   auto: false  suggested: the voucher waits as a suggestion, and the app offers to create the
+ *                type from these values in one tap. Once the type exists (it carries the keywords
+ *                as email_match), later vouchers of the brand are added by the scan.
+ * Keywords are compared after hever_norm_ (no quote marks, punctuation as spaces): "מקדונלד'ס" is
+ * written "מקדונלדס" and "H&M" is written "h m". Latin keywords must stand alone as words.
+ * default_expiry '' = unknown (Hever prints the expiry only inside the PDF's picture).
  */
 var HEVER_HINTS = [
   {
     key: 'good_pharm',
+    auto: true,
     keywords: ['good pharm', 'goodpharm', 'גוד פארם', 'גודפארם'],
     name_he: 'גוד פארם',
     name_en: 'Good Pharm',
@@ -916,12 +986,143 @@ var HEVER_HINTS = [
   },
   {
     key: 'carrefour',
+    auto: true,
     keywords: ['carrefour', 'קרפור'],
     name_he: 'קרפור',
     name_en: 'Carrefour',
     color: '#2563eb',
     default_amount: 300,
     default_expiry: '2030-12-31',
+  },
+  {
+    key: 'movieland',
+    auto: false,
+    keywords: ['מובילנד', 'movieland'],
+    name_he: 'מובילנד',
+    name_en: 'Movieland',
+    color: '#dc2626',
+    default_amount: null,
+    default_expiry: '',
+  },
+  {
+    key: 'rami_levy',
+    auto: false,
+    keywords: ['רמי לוי', 'rami levy'],
+    name_he: 'רמי לוי',
+    name_en: 'Rami Levy',
+    color: '#ea580c',
+    default_amount: 300,
+    default_expiry: '',
+  },
+  {
+    key: 'mcdonalds',
+    auto: false,
+    keywords: ['מקדונלדס', 'mcdonalds', 'mcdonald s'],
+    name_he: "מקדונלד'ס",
+    name_en: "McDonald's",
+    color: '#ca8a04',
+    default_amount: null,
+    default_expiry: '',
+  },
+  {
+    key: 'neeman',
+    auto: false,
+    keywords: ['מאפה נאמן'],
+    name_he: 'מאפה נאמן',
+    name_en: "Ne'eman Bakery",
+    color: '#92400e',
+    default_amount: null,
+    default_expiry: '',
+  },
+  {
+    key: 'roladin',
+    auto: false,
+    keywords: ['רולדין', 'roladin'],
+    name_he: 'רולדין',
+    name_en: 'Roladin',
+    color: '#be185d',
+    default_amount: null,
+    default_expiry: '',
+  },
+  {
+    key: 'wolt',
+    auto: false,
+    keywords: ['wolt', 'וולט'],
+    name_he: 'וולט',
+    name_en: 'Wolt',
+    color: '#0ea5e9',
+    default_amount: 100,
+    default_expiry: '',
+  },
+  {
+    key: 'fox',
+    auto: false,
+    keywords: ['fox', 'פוקס'],
+    name_he: 'פוקס',
+    name_en: 'FOX',
+    color: '#475569',
+    default_amount: 50,
+    default_expiry: '',
+  },
+  {
+    key: 'spa_plus',
+    auto: false,
+    keywords: ['ספא פלוס', 'spa plus'],
+    name_he: 'ספא פלוס',
+    name_en: 'Spa Plus',
+    color: '#a855f7',
+    default_amount: 300,
+    default_expiry: '',
+  },
+  {
+    key: 'tlv_eat',
+    auto: false,
+    keywords: ['תל אביב eat', 'tel aviv eat'],
+    name_he: 'תל אביב EAT',
+    name_en: 'Tel Aviv EAT',
+    color: '#f43f5e',
+    default_amount: 45,
+    default_expiry: '',
+  },
+  {
+    key: 'mishloha',
+    auto: false,
+    keywords: ['משלוחה', 'mishloha'],
+    name_he: 'משלוחה',
+    name_en: 'Mishloha',
+    color: '#10b981',
+    default_amount: 50,
+    default_expiry: '',
+  },
+  {
+    key: 'dominos',
+    auto: false,
+    keywords: ['דומינוס', 'dominos'],
+    name_he: "דומינו'ס",
+    name_en: "Domino's",
+    color: '#1d4ed8',
+    default_amount: null,
+    default_expiry: '',
+  },
+  {
+    key: 'hm',
+    auto: false,
+    keywords: ['h m', 'hm'],
+    name_he: 'H&M',
+    name_en: 'H&M',
+    color: '#e11d48',
+    default_amount: null,
+    default_expiry: '',
+  },
+  {
+    key: 'pango',
+    auto: false,
+    keywords: ['פנגו', 'pango'],
+    name_he: 'פנגו',
+    name_en: 'Pango',
+    color: '#7c3aed',
+    default_amount: null,
+    default_expiry: '',
   },
 ];
 
@@ -977,10 +1178,17 @@ function hever_codeFromPdf_(raw) {
   return m ? m[1] : '';
 }
 
-/** The amount the voucher is worth: "70 ₪ למימוש 100 ₪" -> 100, "שובר בשווי 50 ₪" -> 50; null when not stated. */
+/**
+ * The amount the voucher is worth: "70 ₪ למימוש 100 ₪" -> 100, "שובר בשווי 50 ₪" -> 50,
+ * "שובר ב-25 ₪ למנה בעלות 45 ₪" -> 45; null when not stated.
+ */
 function hever_amount_(title) {
   var s = String(title || '');
-  var res = [/למימוש\s*(?:₪\s*)?(\d[\d,]*(?:\.\d+)?)\s*([^\s\d]*)/, /בשווי\s*(?:של\s*)?(?:₪\s*)?(\d[\d,]*(?:\.\d+)?)\s*([^\s\d]*)/];
+  var res = [
+    /למימוש\s*(?:₪\s*)?(\d[\d,]*(?:\.\d+)?)\s*([^\s\d]*)/,
+    /בשווי\s*(?:של\s*)?(?:₪\s*)?(\d[\d,]*(?:\.\d+)?)\s*([^\s\d]*)/,
+    /בעלות\s*(?:של\s*)?(?:₪\s*)?(\d[\d,]*(?:\.\d+)?)\s*([^\s\d]*)/,
+  ];
   for (var i = 0; i < res.length; i++) {
     var m = s.match(res[i]);
     if (!m) continue;
@@ -1067,11 +1275,41 @@ function hever_typeWords_(type) {
     });
 }
 
+/**
+ * The built-in hint for a normalized voucher name, or null. When two hints match, the longer
+ * keyword wins (it says more), so the order of HEVER_HINTS does not matter; on equal length the
+ * first hint in the list wins.
+ */
 function hever_hintFor_(text) {
+  var best = null;
+  var bestLen = 0;
   for (var i = 0; i < HEVER_HINTS.length; i++) {
     var h = HEVER_HINTS[i];
     for (var j = 0; j < h.keywords.length; j++) {
-      if (hever_has_(text, hever_norm_(h.keywords[j]))) return h;
+      var w = hever_norm_(h.keywords[j]);
+      if (w.length > bestLen && hever_has_(text, w)) {
+        best = h;
+        bestLen = w.length;
+      }
+    }
+  }
+  return best;
+}
+
+/** A hint's keywords and names, normalized: a type carrying one of them is that hint's type. */
+function hever_hintWords_(hint) {
+  return hint.keywords.concat([hint.name_he, hint.name_en]).map(hever_norm_);
+}
+
+/** The first live type whose name or email_match is one of the hint's words; null when none. */
+function hever_hintType_(hint, types) {
+  var words = hever_hintWords_(hint);
+  for (var i = 0; i < types.length; i++) {
+    var t = types[i];
+    if (t.deleted) continue;
+    var own = hever_typeWords_(t);
+    for (var j = 0; j < own.length; j++) {
+      if (words.indexOf(own[j]) >= 0) return t;
     }
   }
   return null;
@@ -1082,8 +1320,10 @@ function hever_hintFor_(text) {
  * Returns { type: <type row> | null, hint: <HEVER_HINTS entry> | null }:
  *   1. the type whose words appear in the name (longest word wins; a tie between types = unknown);
  *   2. else a built-in hint whose words match the name, mapped to the type that carries one of the
- *      hint's words as its name or email_match ({ type, hint });
- *   3. else the hint alone ({ type: null, hint }): the caller may create the type from it;
+ *      hint's words as its name or email_match ({ type, hint }). This holds for suggested hints
+ *      too: once there is a type named "Movieland", "מובילנד" vouchers go there;
+ *   3. else the hint alone ({ type: null, hint }): the caller creates the type from it when the
+ *      hint is `auto`, and otherwise offers it to the admin as a suggested type;
  *   4. else { type: null, hint: null }: unknown, to be suggested.
  */
 function hever_matchType_(title, types) {
@@ -1110,16 +1350,7 @@ function hever_matchType_(title, types) {
   if (best && !tie) return { type: best, hint: hint };
   if (tie) return { type: null, hint: null };
   if (!hint) return { type: null, hint: null };
-  var words = hint.keywords.map(hever_norm_);
-  for (var i = 0; i < types.length; i++) {
-    var t = types[i];
-    if (t.deleted) continue;
-    var own = hever_typeWords_(t);
-    for (var j = 0; j < own.length; j++) {
-      if (words.indexOf(own[j]) >= 0) return { type: t, hint: hint };
-    }
-  }
-  return { type: null, hint: hint };
+  return { type: hever_hintType_(hint, types), hint: hint };
 }
 
 // ===== members.js =====
@@ -1915,4 +2146,4 @@ function action_deleteVoucher(member, p) {
 // ===== generated =====
 // Written by npm run gas:bundle from a hash of apps-script/src. The app compares it with its own
 // build to tell admins when this script needs an update.
-var SCRIPT_BUILD = '498ede39c8a5';
+var SCRIPT_BUILD = 'e8723643e35f';

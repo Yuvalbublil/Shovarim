@@ -4,7 +4,8 @@
  *
  * A scan reads the Hever voucher emails it has not seen yet. Vouchers of a known type are added
  * at once; the rest wait in the EmailImports tab as suggestions until an admin picks a type or
- * ignores them. Emails with the "used" label become archived vouchers.
+ * ignores them. A suggestion of a suggested built-in brand (HEVER_HINTS with auto: false) can be
+ * added in one tap, which creates that type. Emails with the "used" label become archived vouchers.
  */
 
 var GMAIL_HEVER_QUERY = 'from:(webmaster@icmega.org OR webmaster@icmega.co.il) subject:כרטיס has:attachment';
@@ -211,7 +212,11 @@ function gmail_addVoucher_(ctx, row, type, groupId) {
   return voucher;
 }
 
-/** Creates a type from a built-in hint (Good Pharm, Carrefour) the first time one is needed. */
+/**
+ * Creates a type from a built-in hint the first time one is needed: by the scan for the auto
+ * hints (Good Pharm, Carrefour), by the admin's one tap for the suggested ones. Its email_match is
+ * the hint's keywords, so the next scans add the brand's vouchers by themselves.
+ */
 function gmail_typeFromHint_(member, hint, types) {
   var now = util_nowIso();
   var t = {
@@ -242,7 +247,7 @@ function gmail_item_(row) {
 
 /** A hint's type was deleted on purpose: do not bring it back. */
 function gmail_hintDeleted_(hint, types) {
-  var words = hint.keywords.map(hever_norm_);
+  var words = hever_hintWords_(hint);
   return types.some(function (t) {
     return (
       t.deleted &&
@@ -251,6 +256,39 @@ function gmail_hintDeleted_(hint, types) {
       })
     );
   });
+}
+
+/**
+ * The suggested type for a waiting voucher name, as the app shows it: { key, name_he, name_en,
+ * color, default_amount, default_expiry, keywords }, or null (no hint, or its type was deleted).
+ * Worked out on every read, so suggestions saved before a hint existed get it too.
+ */
+function gmail_suggestedHint_(title, types) {
+  var hint = hever_matchType_(title, types).hint;
+  if (!hint || gmail_hintDeleted_(hint, types)) return null;
+  return {
+    key: hint.key,
+    name_he: hint.name_he,
+    name_en: hint.name_en,
+    color: hint.color,
+    default_amount: hint.default_amount,
+    default_expiry: hint.default_expiry,
+    keywords: hint.keywords.slice(),
+  };
+}
+
+/** A waiting (or ignored) suggestion for the app, with its suggested type. */
+function gmail_suggestion_(row, types) {
+  var item = gmail_item_(row);
+  item.hint = gmail_suggestedHint_(row.title, types);
+  return item;
+}
+
+function gmail_hintByKey_(key) {
+  for (var i = 0; i < HEVER_HINTS.length; i++) {
+    if (HEVER_HINTS[i].key === key) return HEVER_HINTS[i];
+  }
+  return null;
 }
 
 /* ---------- actions (admins only) ---------- */
@@ -298,7 +336,9 @@ function action_gmailScan(member, p) {
     var place = function (row) {
       var match = hever_matchType_(row.title, types);
       var type = match.type;
-      if (!type && match.hint && !gmail_hintDeleted_(match.hint, types)) {
+      // Only the auto hints create their type unasked. A suggested hint's voucher waits for the
+      // admin, who may not want that brand in the wallet at all.
+      if (!type && match.hint && match.hint.auto && !gmail_hintDeleted_(match.hint, types)) {
         type = gmail_typeFromHint_(member, match.hint, types);
         createdTypes.push(db_clean(type));
       }
@@ -386,22 +426,28 @@ function action_gmailScan(member, p) {
   });
 }
 
-/** Suggestions waiting for a type, and the ones that were ignored. */
+/** Suggestions waiting for a type, and the ones that were ignored; each with its suggested type (`hint`). */
 function action_gmailImports(member) {
   auth_requireAdmin(member);
   gmail_requireTab_();
+  var types = db_readAll('Types');
   var items = db_readAll('EmailImports')
     .filter(function (r) {
       return (r.status === 'pending' || r.status === 'ignored') && auth_inGroup(member, r.group_id);
     })
-    .map(gmail_item_);
+    .map(function (r) {
+      return gmail_suggestion_(r, types);
+    });
   return { items: items, usedLabel: GMAIL_USED_LABEL };
 }
 
 /**
- * Acts on suggestions: { ids, action: 'add' | 'ignore' | 'restore', type_id?, group_id?, remember? }.
+ * Acts on suggestions: { ids, action: 'add' | 'ignore' | 'restore', type_id?, hint?, group_id?, remember? }.
  * 'add' files them under `type_id`; `remember` (a word from the name) is added to the type's
  * email_match so the next scan recognizes such vouchers by itself.
+ * Or 'add' with `hint` (a HEVER_HINTS key) instead of `type_id`: files them under that built-in
+ * type, created from the hint when there is none yet; `remember` is not needed, the hint's
+ * keywords already are the type's email words. The type comes back in `type`.
  */
 function action_gmailResolve(member, p) {
   auth_requireAdmin(member);
@@ -424,17 +470,33 @@ function action_gmailResolve(member, p) {
   if (action === 'ignore' || action === 'restore') {
     var from = action === 'ignore' ? 'pending' : 'ignored';
     var to = action === 'ignore' ? 'ignored' : 'pending';
+    // The app puts these items in place of its copies, so they keep their suggested type.
+    var allTypes = db_readAll('Types');
     rows.forEach(function (r) {
       if (r.status !== from) return;
-      out.items.push(gmail_item_(db_update('EmailImports', r, { status: to, resolved_by: member.id, resolved_at: now })));
+      out.items.push(gmail_suggestion_(db_update('EmailImports', r, { status: to, resolved_by: member.id, resolved_at: now }), allTypes));
     });
     return out;
   }
 
-  var type = types_find_(util_str(p.type_id, 'type_id', { required: true, max: 40 }), false);
+  var typeId = util_str(p.type_id, 'type_id', { max: 40 });
+  var hintKey = util_str(p.hint, 'hint', { max: 40 });
+  if (!typeId && !hintKey) throw new ApiError('invalid', 'type_id: required', { field: 'type_id', reason: 'required' });
+  if (typeId && hintKey) throw new ApiError('invalid', 'hint: not_with_type_id', { field: 'hint', reason: 'not_with_type_id' });
   var groupId = util_str(p.group_id, 'group_id', { max: 40 });
   if (groupId) auth_requireGroup(member, groupId);
-  var remember = util_str(p.remember, 'remember', { max: 100 });
+  var type;
+  if (hintKey) {
+    var hint = gmail_hintByKey_(hintKey);
+    if (!hint) throw new ApiError('invalid', 'hint: unknown', { field: 'hint', reason: 'unknown' });
+    // The admin asked for this type, so it is created even if an earlier one was deleted.
+    var types = db_readAll('Types');
+    type = hever_hintType_(hint, types) || gmail_typeFromHint_(member, hint, types);
+    out.type = db_clean(type);
+  } else {
+    type = types_find_(typeId, false);
+  }
+  var remember = hintKey ? '' : util_str(p.remember, 'remember', { max: 100 });
   if (remember) {
     var words = types_cleanMatch_((type.email_match ? type.email_match + ', ' : '') + remember);
     if (words.length > 300) throw new ApiError('invalid', 'remember: too_long', { field: 'remember', reason: 'too_long' });

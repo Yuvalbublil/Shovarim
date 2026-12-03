@@ -170,6 +170,8 @@ export const he: Dict = {
   'gmail.chooseType': 'להוסיף כסוג…',
   'gmail.remember': 'לזהות בפעם הבאה לפי',
   'gmail.addCount': 'הוספת {n}',
+  'gmail.addAsType': 'הוספת {n} בתור „{type}”',
+  'gmail.suggestedType': 'מותג מוכר של חבר: מעכשיו השוברים שלו יתווספו מעצמם.',
   'gmail.ignore': 'התעלמות',
   'gmail.restore': 'החזרה',
   'gmail.ignored': 'הוסתרו ({n})',

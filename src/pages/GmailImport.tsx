@@ -1,6 +1,6 @@
 import { useMemo, useState, type SVGProps } from 'react';
 import { ApiError } from '../api/client.ts';
-import { useGmailImports, useGmailResolve, useGmailScan, type ScanResult } from '../api/gmail.ts';
+import { useGmailImports, useGmailResolve, useGmailScan, type ResolveInput, type ScanResult } from '../api/gmail.ts';
 import { useData } from '../api/hooks.ts';
 import type { VoucherType } from '../api/types.ts';
 import { PageHeader } from '../components/Layout.tsx';
@@ -180,21 +180,27 @@ function SuggestionCard({ group, groupId }: { group: SuggestionGroup; groupId: s
   const [error, setError] = useState('');
   const n = group.items.length;
   const ids = group.items.map((i) => i.id);
+  const hint = group.hint;
+  const hintName = hint ? (lang === 'he' ? hint.name_he || hint.name_en : hint.name_en || hint.name_he) : '';
+  // Which button is waiting for the script, to show its spinner.
+  const busy = resolve.isPending ? (resolve.variables?.hint ? 'hint' : resolve.variables?.action) : null;
 
   const types = useMemo(
     () => data.types.filter((ty) => !ty.deleted).sort((a, b) => typeName(a, lang).localeCompare(typeName(b, lang), lang)),
     [data.types, lang],
   );
 
-  const act = async (action: 'add' | 'ignore') => {
+  const act = async (action: 'add' | 'addHint' | 'ignore') => {
     setError('');
-    try {
-      const r = await resolve.mutateAsync(
-        action === 'add'
+    const payload: ResolveInput =
+      action === 'addHint'
+        ? { ids, action: 'add', hint: hint?.key, group_id: groupId }
+        : action === 'add'
           ? { ids, action, type_id: typeId, group_id: groupId, remember: rememberOn ? remember.trim() : '' }
-          : { ids, action },
-      );
-      if (action === 'add') toast(t('gmail.added', { n: r.vouchers.length }));
+          : { ids, action };
+    try {
+      const r = await resolve.mutateAsync(payload);
+      if (payload.action === 'add') toast(t('gmail.added', { n: r.vouchers.length }));
     } catch (err) {
       setError(errorMessage(err, t));
     }
@@ -220,6 +226,22 @@ function SuggestionCard({ group, groupId }: { group: SuggestionGroup; groupId: s
           {t('gmail.openEmail')}
         </a>
       </div>
+
+      {hint && (
+        <>
+          <Button className="mt-3 w-full" disabled={resolve.isPending} onClick={() => act('addHint')}>
+            {busy === 'hint' ? (
+              <Spinner />
+            ) : (
+              <>
+                <span className="size-3 shrink-0 rounded-full ring-2 ring-white/70" style={{ background: hint.color }} aria-hidden="true" />
+                {t('gmail.addAsType', { n, type: hintName })}
+              </>
+            )}
+          </Button>
+          <p className="mt-1 text-xs text-slate-500">{t('gmail.suggestedType')}</p>
+        </>
+      )}
 
       <select
         className={`${inputClass} mt-3`}
@@ -258,8 +280,8 @@ function SuggestionCard({ group, groupId }: { group: SuggestionGroup; groupId: s
         </p>
       )}
       <div className="mt-3 flex gap-2">
-        <Button className="flex-1" disabled={!typeId || resolve.isPending} onClick={() => act('add')}>
-          {resolve.isPending ? <Spinner /> : t('gmail.addCount', { n })}
+        <Button className="flex-1" variant={hint ? 'secondary' : 'primary'} disabled={!typeId || resolve.isPending} onClick={() => act('add')}>
+          {busy === 'add' ? <Spinner /> : t('gmail.addCount', { n })}
         </Button>
         <Button variant="secondary" disabled={resolve.isPending} onClick={() => act('ignore')}>
           {t('gmail.ignore')}
@@ -270,7 +292,19 @@ function SuggestionCard({ group, groupId }: { group: SuggestionGroup; groupId: s
         <TypeFormSheet
           open
           onClose={() => setAddingType(false)}
-          initial={{ ...(hebrew ? { name_he: guess } : { name_en: guess }), default_amount: group.amount }}
+          initial={
+            hint
+              ? {
+                  // A known brand: start from its built-in values instead of a guessed word.
+                  name_he: hint.name_he,
+                  name_en: hint.name_en,
+                  color: hint.color,
+                  default_amount: group.amount ?? hint.default_amount,
+                  default_expiry: hint.default_expiry,
+                  email_match: hint.keywords.join(', '),
+                }
+              : { ...(hebrew ? { name_he: guess } : { name_en: guess }), default_amount: group.amount }
+          }
           onSaved={(ty) => setTypeId(ty.id)}
         />
       )}

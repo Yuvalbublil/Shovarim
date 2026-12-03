@@ -169,6 +169,8 @@ export const en = {
   'gmail.chooseType': 'Add as type…',
   'gmail.remember': 'Recognize next time by',
   'gmail.addCount': 'Add {n}',
+  'gmail.addAsType': 'Add {n} as “{type}”',
+  'gmail.suggestedType': 'A known Hever brand: from now on, its vouchers are added by themselves.',
   'gmail.ignore': 'Ignore',
   'gmail.restore': 'Restore',
   'gmail.ignored': 'Ignored ({n})',

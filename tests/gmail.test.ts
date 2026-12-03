@@ -66,6 +66,18 @@ describe('reading a Hever email', () => {
     expect(amount('מיץ פריניב 2 ליטר לבחירה ב-5 ₪ למימוש 2 ליטר')).toBeNull();
   });
 
+  it('reads "בעלות N ₪" as the value, after למימוש and בשווי', () => {
+    const amount = (s: string) => gas.g.hever_amount_(s);
+    expect(amount('תל אביב EAT: שובר ב-25 ₪ למנה בעלות 45 ₪')).toBe(45);
+    expect(amount('שובר בעלות 2 ליטר לבחירה')).toBeNull();
+    // Unchanged by the new pattern:
+    expect(amount('70 ₪ למימוש 100 ₪ בסניפי רשת GOOD PHARM')).toBe(100);
+    expect(amount('שובר קבוע איתכם ולצידכם ב-250 ₪ למימוש 300 ₪ בסניפי קרפור')).toBe(300);
+    expect(amount('2 חולצות ב-99 ₪ לבחירה ולמימוש בחנויות')).toBeNull();
+    expect(amount('מיץ פריניב 2 ליטר לבחירה ב-5 ₪ למימוש בסניפי')).toBeNull();
+    expect(amount('שובר בשווי 50 ₪')).toBe(50);
+  });
+
   it('finds codes in attachment names or inside the PDF', () => {
     expect(gas.g.hever_codeFromName_('a9900000009012.pdf')).toBe('9900000009012');
     expect(gas.g.hever_codeFromName_('voucher.pdf')).toBe('');
@@ -82,7 +94,8 @@ describe('matching a voucher name to a type', () => {
     const list = [t('gp', { name_en: 'Good Pharm' }), t('ml', { name_he: 'מובילנד' })];
     expect(match(TITLES.goodPharm, list).type.id).toBe('gp');
     expect(match(TITLES.movie, list).type.id).toBe('ml');
-    expect(match(TITLES.ramiLevy, list)).toEqual({ type: null, hint: null });
+    expect(match(TITLES.water, list)).toEqual({ type: null, hint: null });
+    expect(match(TITLES.ramiLevy, list)).toMatchObject({ type: null, hint: { key: 'rami_levy' } });
   });
 
   it('prefers the longest word and treats a tie between types as unknown', () => {
@@ -106,6 +119,79 @@ describe('matching a voucher name to a type', () => {
     const c = match(TITLES.carrefour, hebrewOnly);
     expect(c.type).toBeNull();
     expect(c.hint).toMatchObject({ key: 'carrefour', default_amount: 300 });
+  });
+});
+
+describe('built-in brands', () => {
+  beforeEach(() => setup([]));
+  const hintKey = (title: string) => gas.g.hever_matchType_(title, []).hint?.key ?? null;
+
+  const EXAMPLES: [string, string][] = [
+    ["שובר יחיד לסרט קולנוע רגיל ''מובילנד '' 2026", 'movieland'],
+    ["שובר פופקורן (בגודל בינוני) ושתייה ''מובילנד '' 2026", 'movieland'],
+    ['איתכם ולצידכם: התו המלא רמי לוי ב-250 ₪ למימוש 300 ₪', 'rami_levy'],
+    ['טרמינל "חבר": קפה לבחירה ב-1 ₪ בסניפי מקדונלד\'ס נתב"ג', 'mcdonalds'],
+    ['איתכם ולצידכם: עוגת דבש ב-9 ₪ ברשת "מאפה נאמן" 2026', 'neeman'],
+    ['איתכם ולצידכם: עוגת שמרים ב-20 ₪ למימוש בסניפי רשת "רולדין"', 'roladin'],
+    ['איתכם ולצידכם: שובר ב-60 ₪ למימוש 100 ₪ באתר ובאפליקציית WOLT', 'wolt'],
+    ['שובר ב-10 ₪ למימוש 50 ₪ ברשת FOX', 'fox'],
+    ['שובר ב-200 ₪ למימוש 300 ₪ באתר "ספא פלוס" 2026', 'spa_plus'],
+    ['תל אביב EAT: שובר ב-25 ₪ למנה בעלות 45 ₪', 'tlv_eat'],
+    ['שובר בשווי 50 ₪ באתר משלוחה', 'mishloha'],
+    ["דומינו'ס פיצה – פיצה משפחתית קלאסית במשלוח", 'dominos'],
+    ['איתכם ולצידכם: 25% הנחה בחנויות H&M ו-H&M HOME לזמן מוגבל', 'hm'],
+    ['שובר חנייה בהנחה באפליקציית "פנגו"', 'pango'],
+    ['McDonald’s: קפה ב-1 ₪', 'mcdonalds'],
+    [TITLES.goodPharm, 'good_pharm'],
+    [TITLES.carrefour, 'carrefour'],
+  ];
+
+  it.each(EXAMPLES)('knows %s', (title, key) => {
+    expect(hintKey(title)).toBe(key);
+  });
+
+  it('finds no brand in names without one', () => {
+    for (const title of [
+      '4 בקבוקי שתייה 1.5 ליטר לבחירה ב-10 ₪',
+      'אובססיה 09/07/26 22:00',
+      TITLES.water,
+      'כרטיס להופעה של FOXTROT',
+      'שובר HMM לבחירה',
+      'מנוי WOLTERS',
+    ]) {
+      expect(hintKey(title), title).toBeNull();
+    }
+  });
+
+  it('creates only Good Pharm and Carrefour by itself', () => {
+    const hints = gas.g.HEVER_HINTS as { key: string; auto: boolean }[];
+    expect(hints.filter((h) => h.auto).map((h) => h.key)).toEqual(['good_pharm', 'carrefour']);
+    expect(hints.filter((h) => !h.auto)).toHaveLength(13);
+    expect(new Set(hints.map((h) => h.key)).size).toBe(hints.length);
+  });
+
+  it('writes keywords the way names read after normalizing', () => {
+    for (const h of gas.g.HEVER_HINTS as { key: string; keywords: string[]; color: string }[]) {
+      for (const k of h.keywords) expect(gas.g.hever_norm_(k), h.key).toBe(k);
+      expect(h.color, h.key).toMatch(/^#[0-9a-f]{6}$/);
+    }
+  });
+
+  it('prefers the longer keyword, whatever the order of the list', () => {
+    const both = 'שובר ל-FOX באתר משלוחה';
+    expect(hintKey(both)).toBe('mishloha');
+    (gas.g.HEVER_HINTS as unknown[]).reverse();
+    expect(hintKey(both)).toBe('mishloha');
+    // Equal length ("מובילנד", "רמי לוי"): the first in the list wins, so the answer is stable.
+    expect(hintKey('מובילנד ורמי לוי')).toBe('rami_levy');
+    (gas.g.HEVER_HINTS as unknown[]).reverse();
+    expect(hintKey('מובילנד ורמי לוי')).toBe('movieland');
+  });
+
+  it('maps a suggested brand to a type the admin already has, by either name', () => {
+    const t = (id: string, fields: Record<string, unknown>) => ({ id, name_he: '', name_en: '', email_match: '', deleted: false, ...fields });
+    expect(gas.g.hever_matchType_(TITLES.movie, [t('ml', { name_en: 'Movieland' })])).toMatchObject({ type: { id: 'ml' }, hint: { key: 'movieland' } });
+    expect(gas.g.hever_matchType_('עוגת דבש ברשת "מאפה נאמן"', [t('n', { name_en: "Ne'eman Bakery" })]).type.id).toBe('n');
   });
 });
 
@@ -258,6 +344,141 @@ describe('suggestions', () => {
     expect(call(ADMIN, 'gmailResolve', { action: 'add', ids: pendingIds(TITLES.movie), type_id: t.id, remember: 'x'.repeat(101) }).error.code).toBe(
       'invalid',
     );
+  });
+});
+
+describe('suggested brands', () => {
+  beforeEach(() =>
+    setup([
+      heverMessage('m3', TITLES.carrefour, '9900000000035'),
+      heverMessage('m5', TITLES.movie, '9900000000059'),
+      heverMessage('m6', TITLES.movie, '9900000000066'),
+      heverMessage('m7', TITLES.popcorn, '9900000000073'),
+      heverMessage('m8', TITLES.ramiLevy, '9900000000080'),
+      heverMessage('m9', TITLES.water, '', { pdfCode: '9900000000097' }),
+    ]),
+  );
+  const pendingIds = (title: string) => imports().filter((i) => i.status === 'pending' && i.title === title).map((i) => i.id);
+  const named = (en: string) => types().filter((x) => x.name_en === en && !x.deleted);
+
+  it('wait for the admin instead of creating their type', () => {
+    const r = scan();
+    expect(r.createdTypes.map((x: { name_en: string }) => x.name_en)).toEqual(['Carrefour']);
+    expect(types().map((x) => x.name_en).sort()).toEqual(['Carrefour', 'Good Pharm']);
+    expect(r.pending).toBe(5);
+    expect(vouchers().map((v) => v.code)).toEqual(['9900000000035']);
+  });
+
+  it('are added at once to a type the admin already has', () => {
+    const ml = ok(ADMIN, 'addType', { name_he: 'מובילנד' }).type;
+    const r = scan();
+    expect(r.added).toContainEqual({ type_id: ml.id, count: 3 });
+    expect(r.createdTypes.map((x: { name_en: string }) => x.name_en)).toEqual(['Carrefour']);
+    expect(r.pending).toBe(2);
+  });
+
+  it('come with their type in the suggestions list', () => {
+    scan();
+    const byCode = Object.fromEntries(imports().map((i) => [i.code, i]));
+    expect(byCode['9900000000059'].hint).toEqual({
+      key: 'movieland',
+      name_he: 'מובילנד',
+      name_en: 'Movieland',
+      color: '#dc2626',
+      default_amount: null,
+      default_expiry: '',
+      keywords: ['מובילנד', 'movieland'],
+    });
+    expect(byCode['9900000000073'].hint.key).toBe('movieland');
+    expect(byCode['9900000000080'].hint).toMatchObject({ key: 'rami_levy', name_he: 'רמי לוי', name_en: 'Rami Levy', default_amount: 300 });
+    expect(byCode['9900000000097'].hint).toBeNull();
+    // Worked out on read, not stored in the sheet.
+    expect(gas.g.db_readAll('EmailImports').some((r: Record<string, unknown>) => 'hint' in r)).toBe(false);
+    // Ignored ones keep it, and so do the items ignore / restore return.
+    const ids = pendingIds(TITLES.popcorn);
+    expect(ok(ADMIN, 'gmailResolve', { action: 'ignore', ids }).items[0].hint.key).toBe('movieland');
+    expect(imports().find((i) => i.id === ids[0])).toMatchObject({ status: 'ignored', hint: { key: 'movieland' } });
+    expect(ok(ADMIN, 'gmailResolve', { action: 'restore', ids }).items[0].hint.key).toBe('movieland');
+  });
+
+  it('are not offered once their type was deleted', () => {
+    scan();
+    const ml = ok(ADMIN, 'addType', { name_he: 'מובילנד' }).type;
+    ok(ADMIN, 'deleteType', { id: ml.id });
+    const items = imports();
+    expect(items.filter((i) => i.title === TITLES.movie).map((i) => i.hint)).toEqual([null, null]);
+    expect(items.find((i) => i.title === TITLES.ramiLevy)!.hint.key).toBe('rami_levy');
+  });
+
+  it('are added in one tap, which creates the type once', () => {
+    scan();
+    const r = ok(ADMIN, 'gmailResolve', { action: 'add', ids: pendingIds(TITLES.movie), hint: 'movieland', group_id: home.id });
+    expect(r.type).toMatchObject({
+      name_he: 'מובילנד',
+      name_en: 'Movieland',
+      color: '#dc2626',
+      default_amount: null,
+      default_expiry: '',
+      email_match: 'מובילנד, movieland',
+      deleted: false,
+    });
+    expect(r.vouchers).toHaveLength(2);
+    expect(r.vouchers[0]).toMatchObject({ type_id: r.type.id, group_id: home.id, source: 'email', balance: null, expiry: '' });
+    expect(r.items.map((i: { status: string }) => i.status)).toEqual(['added', 'added']);
+    expect(named('Movieland')).toHaveLength(1);
+
+    // The popcorn of the same brand goes to the same type.
+    const again = ok(ADMIN, 'gmailResolve', { action: 'add', ids: pendingIds(TITLES.popcorn), hint: 'movieland' });
+    expect(again.type.id).toBe(r.type.id);
+    expect(again.vouchers).toHaveLength(1);
+    expect(named('Movieland')).toHaveLength(1);
+  });
+
+  it('use the brand defaults', () => {
+    scan();
+    const r = ok(ADMIN, 'gmailResolve', { action: 'add', ids: pendingIds(TITLES.ramiLevy), hint: 'rami_levy' });
+    expect(r.type).toMatchObject({ name_he: 'רמי לוי', default_amount: 300, email_match: 'רמי לוי, rami levy' });
+    expect(r.vouchers[0]).toMatchObject({ code: '9900000000080', balance: 300 });
+  });
+
+  it('reuse a type that carries the brand name', () => {
+    scan();
+    const mine = ok(ADMIN, 'addType', { name_en: 'Movieland', color: '#0f766e' }).type;
+    const r = ok(ADMIN, 'gmailResolve', { action: 'add', ids: pendingIds(TITLES.movie), hint: 'movieland' });
+    expect(r.type).toMatchObject({ id: mine.id, color: '#0f766e' });
+    expect(named('Movieland')).toHaveLength(1);
+  });
+
+  it('are added by later scans once the type exists', () => {
+    scan();
+    const r = ok(ADMIN, 'gmailResolve', { action: 'add', ids: pendingIds(TITLES.movie), hint: 'movieland' });
+    mail.messages.push(heverMessage('m10', TITLES.movie, '9900000000110'));
+    const next = scan();
+    // The waiting popcorn and the new email.
+    expect(next.added).toEqual([{ type_id: r.type.id, count: 2 }]);
+    expect(next.createdTypes).toEqual([]);
+    expect(vouchers().filter((v) => v.type_id === r.type.id).map((v) => v.code).sort()).toEqual([
+      '9900000000059',
+      '9900000000066',
+      '9900000000073',
+      '9900000000110',
+    ]);
+  });
+
+  it('check the one-tap input', () => {
+    scan();
+    const ids = pendingIds(TITLES.movie);
+    expect(call(ADMIN, 'gmailResolve', { action: 'add', ids, hint: 'nope' }).error).toMatchObject({
+      code: 'invalid',
+      details: { field: 'hint', reason: 'unknown' },
+    });
+    expect(call(ADMIN, 'gmailResolve', { action: 'add', ids }).error).toMatchObject({ code: 'invalid', details: { field: 'type_id' } });
+    expect(call(ADMIN, 'gmailResolve', { action: 'add', ids, hint: 'movieland', type_id: goodPharm }).error).toMatchObject({
+      code: 'invalid',
+      details: { field: 'hint' },
+    });
+    expect(named('Movieland')).toHaveLength(0);
+    expect(pendingIds(TITLES.movie)).toEqual(ids);
   });
 });
 

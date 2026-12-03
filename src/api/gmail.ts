@@ -8,6 +8,21 @@ import type { Voucher, VoucherType } from './types.ts';
 
 export type ImportStatus = 'added' | 'pending' | 'ignored';
 
+/**
+ * A built-in Hever brand the app can create as a type in one tap (HEVER_HINTS in
+ * apps-script/src/hever.js). `keywords` become the new type's email words.
+ */
+export interface HeverHint {
+  key: string;
+  name_he: string;
+  name_en: string;
+  color: string;
+  default_amount: number | null;
+  /** ISO date or '' (unknown). */
+  default_expiry: string;
+  keywords: string[];
+}
+
 /** One voucher found in an email. */
 export interface EmailImport {
   id: string;
@@ -26,6 +41,8 @@ export interface EmailImport {
   voucher_id: string;
   group_id: string;
   scanned_at: string;
+  /** The built-in type this voucher name points to, offered as a one-tap "add as". Missing from older scripts. */
+  hint: HeverHint | null;
 }
 
 export interface EmailImportsList {
@@ -51,6 +68,8 @@ export interface ResolveInput {
   ids: string[];
   action: 'add' | 'ignore' | 'restore';
   type_id?: string;
+  /** Instead of `type_id`: a HeverHint key; the script creates that type if there is none yet. */
+  hint?: string;
   group_id?: string;
   remember?: string;
 }

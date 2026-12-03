@@ -1,4 +1,4 @@
-import type { EmailImport, ScanResult } from '../api/gmail.ts';
+import type { EmailImport, HeverHint, ScanResult } from '../api/gmail.ts';
 
 /** Suggestions with the same voucher name, shown as one card ("×4"). */
 export interface SuggestionGroup {
@@ -9,6 +9,8 @@ export interface SuggestionGroup {
   /** Latest purchase date (ISO) or ''. */
   latest: string;
   used: number;
+  /** The built-in type to offer in one tap (from the first item that has one). */
+  hint: HeverHint | null;
 }
 
 /** Groups waiting suggestions by name, the most recently bought first. */
@@ -17,10 +19,11 @@ export function groupSuggestions(items: EmailImport[]): SuggestionGroup[] {
   for (const it of items) {
     let g = byTitle.get(it.title);
     if (!g) {
-      g = { title: it.title, items: [], amount: it.amount ?? null, latest: '', used: 0 };
+      g = { title: it.title, items: [], amount: it.amount ?? null, latest: '', used: 0, hint: null };
       byTitle.set(it.title, g);
     }
     g.items.push(it);
+    if (!g.hint && it.hint) g.hint = it.hint;
     if ((it.purchased_at || '') > g.latest) g.latest = it.purchased_at || '';
     if (it.used) g.used++;
   }

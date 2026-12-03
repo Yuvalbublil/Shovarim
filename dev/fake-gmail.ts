@@ -198,9 +198,13 @@ export const TITLES = {
   popcorn: "שובר פופקורן (בגודל בינוני) ושתייה ''מובילנד '' 2026",
   ramiLevy: 'איתכם ולצידכם: התו המלא רמי לוי ב-250 ₪ למימוש 300 ₪ - אופן מימוש בהצגת ברקוד',
   water: 'שובר איתכם ולצידכם: שישיית מי עדן מוגזים ב-6 ₪, למימוש בסניפי הרשתות',
+  wolt: 'איתכם ולצידכם: שובר ב-60 ₪ למימוש 100 ₪ באתר ובאפליקציית WOLT',
 };
 
-/** Demo mailbox for `npm run dev`. All codes are FAKE. */
+/**
+ * Demo mailbox for `npm run dev`. All codes are FAKE. Good Pharm and Carrefour are added by the
+ * scan; Movieland, Rami Levy and Wolt wait as suggestions with a one-tap type; the water has none.
+ */
 export function demoGmail(): FakeGmailState {
   return {
     messages: [
@@ -213,6 +217,7 @@ export function demoGmail(): FakeGmailState {
       heverMessage('m07', TITLES.popcorn, '9900000000073', { date: '2026-08-23T17:53:33Z' }),
       heverMessage('m08', TITLES.ramiLevy, '9900000000080', { date: '2026-04-15T10:00:00Z' }),
       heverMessage('m09', TITLES.water, '', { date: '2026-08-02T08:00:00Z', pdfCode: '9900000000097' }),
+      heverMessage('m12', TITLES.wolt, '9900000000103', { date: '2026-10-12T19:20:00Z' }),
       {
         id: 'm10',
         from: HEVER_FROM,

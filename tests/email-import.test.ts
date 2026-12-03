@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EmailImport, ScanResult } from '../src/api/gmail.ts';
+import type { EmailImport, HeverHint, ScanResult } from '../src/api/gmail.ts';
 import { gmailLink, groupSuggestions, guessWord, mergeScan } from '../src/lib/emailImport.ts';
 
 const item = (over: Partial<EmailImport>): EmailImport => ({
@@ -16,6 +16,7 @@ const item = (over: Partial<EmailImport>): EmailImport => ({
   voucher_id: '',
   group_id: 'g1',
   scanned_at: '',
+  hint: null,
   ...over,
 });
 
@@ -40,6 +41,28 @@ describe('email import helpers', () => {
       ['B', 1, '2026-05-01', 1, null],
       ['A', 2, '2026-03-01', 0, 50],
     ]);
+  });
+
+  it('offers the built-in type of a name', () => {
+    const movieland: HeverHint = {
+      key: 'movieland',
+      name_he: 'מובילנד',
+      name_en: 'Movieland',
+      color: '#dc2626',
+      default_amount: null,
+      default_expiry: '',
+      keywords: ['מובילנד', 'movieland'],
+    };
+    const groups = groupSuggestions([
+      item({ id: 'a', title: 'A' }),
+      item({ id: 'b', title: 'A', hint: movieland }),
+      item({ id: 'c', title: 'B' }),
+      // Scripts from before suggested types send no hint at all.
+      item({ id: 'd', title: 'C', hint: undefined as unknown as null }),
+    ]);
+    expect(groups.find((g) => g.title === 'A')!.hint).toEqual(movieland);
+    expect(groups.find((g) => g.title === 'B')!.hint).toBeNull();
+    expect(groups.find((g) => g.title === 'C')!.hint).toBeNull();
   });
 
   it('adds up scan steps', () => {

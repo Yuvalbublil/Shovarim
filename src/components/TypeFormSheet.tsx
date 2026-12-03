@@ -35,7 +35,9 @@ export function TypeFormSheet({
   const [emailMatch, setEmailMatch] = useState(src?.email_match || '');
   const [url, setUrl] = useState(type?.balance_url || '');
   const [perVoucher, setPerVoucher] = useState(type?.url_per_voucher || false);
-  const [color, setColor] = useState(type?.color || TYPE_COLORS[Math.floor(Math.random() * TYPE_COLORS.length)]);
+  const [color, setColor] = useState(src?.color || TYPE_COLORS[Math.floor(Math.random() * TYPE_COLORS.length)]);
+  // A color from elsewhere (a built-in Hever type) stays pickable next to the usual ones.
+  const [swatches] = useState(() => (TYPE_COLORS.includes(color) ? TYPE_COLORS : [color, ...TYPE_COLORS]));
   const [error, setError] = useState('');
   const add = useAddType();
   const update = useUpdateType();
@@ -132,7 +134,7 @@ export function TypeFormSheet({
         <div>
           <span className="mb-1 block text-sm font-medium text-slate-700">{t('types.color')}</span>
           <div className="flex flex-wrap gap-2">
-            {TYPE_COLORS.map((c) => (
+            {swatches.map((c) => (
               <button
                 key={c}
                 type="button"
