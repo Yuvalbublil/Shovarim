@@ -190,6 +190,39 @@ describe('vouchers', () => {
     const v = ok(ADMIN, 'bootstrap').vouchers[0];
     expect(v).toMatchObject({ balance: 200, expiry: '2030-10-05', code: '1010' });
   });
+
+  it('works with rows imported into the sheet before anyone was invited', () => {
+    // The same shape the one-time import from the old sheet wrote: no creator, no member on the
+    // history rows, source "import", blank balance = unknown. Codes here are made up.
+    gas = createGas();
+    gas.g.setup_ensureTabs();
+    const put = (tab: string, rows: unknown[][]) => {
+      const sh = sheet(tab);
+      sh.getRange(2, 1, rows.length, rows[0].length).setValues(rows as any);
+    };
+    const at = '2026-12-03T07:32:06.000Z';
+    put('Types', [['t_000000000001', '', 'Gift', '', true, '#db2777', '', '', '', at, at, false]]);
+    put('Groups', [['g_000000000001', 'בית', at]]);
+    put('Vouchers', [
+      ['v_000000000001', 'g_000000000001', 't_000000000001', '9999000011112222', '', 191, '', '', '', '', 'active', 'import', '', at, '', at, ''],
+      ['v_000000000002', 'g_000000000001', 't_000000000001', '1234-5678', '', '', '', '2029-01-01', 'https://example.com/g/1', '', 'active', 'import', '', at, '', at, ''],
+    ]);
+    put('History', [['h_000000000001', 'v_000000000001', 'create', 191, 191, '2026-12-03', 'import', '', at]]);
+
+    // Shovarim ▸ Invite member…: the first member becomes admin of the existing group.
+    const { token } = gas.g.members_create('Owner', 'admin', ['g_000000000001']);
+    const boot = ok(token, 'bootstrap');
+    expect(boot.groups.map((g: any) => g.name)).toEqual(['בית']);
+    expect(boot.types[0]).toMatchObject({ name_en: 'Gift', url_per_voucher: true, deleted: false });
+    expect(boot.vouchers).toHaveLength(2);
+    expect(boot.vouchers[0]).toMatchObject({ code: '9999000011112222', balance: 191, source: 'import', created_by: '' });
+    expect(boot.vouchers[1]).toMatchObject({ balance: null, expiry: '2029-01-01' });
+    expect(boot.history).toHaveLength(1);
+
+    expect(ok(token, 'useVoucher', { id: 'v_000000000001', amount: 41 }).voucher.balance).toBe(150);
+    expect(ok(token, 'setBalance', { id: 'v_000000000002', balance: 50 }).voucher.balance).toBe(50);
+    expect(call(token, 'addVoucher', { type_id: 't_000000000001', code: '9999 0000 1111 2222' }).error.code).toBe('duplicate');
+  });
 });
 
 describe('groups isolation', () => {

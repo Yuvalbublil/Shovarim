@@ -13,7 +13,8 @@ Each family member gets a personal invite link.
 
 ## 2. Add the script to the sheet
 
-The sheet already has the new tabs (`Types`, `Groups`, `Members`, `Vouchers`, `History`).
+The sheet already has the new tabs (`Types`, `Groups`, `Members`, `Vouchers`, `History`), and the
+vouchers from `Sheet2` are in the `Vouchers` tab, in the group `בית`.
 Your old `Sheet1`/`Sheet2` are untouched and stay as a backup.
 
 1. Open the sheet ▸ **Extensions ▸ Apps Script**.
