@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useAddType, useDeleteType, useUpdateType } from '../api/hooks.ts';
-import type { VoucherType } from '../api/types.ts';
+import type { TypeInput, VoucherType } from '../api/types.ts';
 import { errorMessage, useI18n } from '../i18n/index.tsx';
+import { parseAmount } from '../lib/format.ts';
 import { Trash } from './icons.tsx';
 import { useToast } from './toast.tsx';
 import { Button, Field, inputClass, Sheet, Spinner } from './ui.tsx';
@@ -14,17 +15,24 @@ export function TypeFormSheet({
   type,
   canDelete,
   onSaved,
+  initial,
 }: {
   open: boolean;
   onClose: () => void;
   type?: VoucherType;
   canDelete?: boolean;
   onSaved?: (t: VoucherType) => void;
+  /** Prefill for a new type (e.g. from an email suggestion). */
+  initial?: TypeInput;
 }) {
   const { t, lang } = useI18n();
   const toast = useToast();
-  const [nameHe, setNameHe] = useState(type?.name_he || '');
-  const [nameEn, setNameEn] = useState(type?.name_en || '');
+  const src = type || initial;
+  const [nameHe, setNameHe] = useState(src?.name_he || '');
+  const [nameEn, setNameEn] = useState(src?.name_en || '');
+  const [defaultAmount, setDefaultAmount] = useState(src?.default_amount != null ? String(src.default_amount) : '');
+  const [defaultExpiry, setDefaultExpiry] = useState(src?.default_expiry || '');
+  const [emailMatch, setEmailMatch] = useState(src?.email_match || '');
   const [url, setUrl] = useState(type?.balance_url || '');
   const [perVoucher, setPerVoucher] = useState(type?.url_per_voucher || false);
   const [color, setColor] = useState(type?.color || TYPE_COLORS[Math.floor(Math.random() * TYPE_COLORS.length)]);
@@ -40,7 +48,20 @@ export function TypeFormSheet({
     if (!nameHe.trim() && !nameEn.trim()) return setError(t('types.nameRequired'));
     let fixedUrl = url.trim();
     if (fixedUrl && !/^https?:\/\//i.test(fixedUrl)) fixedUrl = `https://${fixedUrl}`;
-    const fields = { name_he: nameHe.trim(), name_en: nameEn.trim(), balance_url: fixedUrl, url_per_voucher: perVoucher, color };
+    const amount = parseAmount(defaultAmount);
+    if ((defaultAmount.trim() && amount === null) || (amount !== null && amount < 0)) {
+      return setError(t('errors.invalidField', { field: t('types.defaultAmount') }));
+    }
+    const fields: TypeInput = {
+      name_he: nameHe.trim(),
+      name_en: nameEn.trim(),
+      balance_url: fixedUrl,
+      url_per_voucher: perVoucher,
+      color,
+      default_amount: amount,
+      default_expiry: defaultExpiry,
+      email_match: emailMatch.trim(),
+    };
     try {
       const res = type ? await update.mutateAsync({ id: type.id, patch: fields }) : await add.mutateAsync(fields);
       toast(t('form.saved'));
@@ -89,6 +110,25 @@ export function TypeFormSheet({
           <input type="checkbox" className="size-5 accent-teal-700" checked={perVoucher} onChange={(e) => setPerVoucher(e.target.checked)} />
           <span>{t('types.perVoucher')}</span>
         </label>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={t('types.defaultAmount')}>
+            <input
+              className={inputClass}
+              dir="ltr"
+              inputMode="decimal"
+              value={defaultAmount}
+              onChange={(e) => setDefaultAmount(e.target.value)}
+              placeholder="₪"
+            />
+          </Field>
+          <Field label={t('types.defaultExpiry')}>
+            <input type="date" className={inputClass} value={defaultExpiry} onChange={(e) => setDefaultExpiry(e.target.value)} />
+          </Field>
+        </div>
+        <p className="-mt-2 text-xs text-slate-500">{t('types.defaultsHint')}</p>
+        <Field label={t('types.emailMatch')} hint={t('types.emailMatchHint')}>
+          <input className={inputClass} value={emailMatch} maxLength={300} onChange={(e) => setEmailMatch(e.target.value)} placeholder="GOOD PHARM, גוד פארם" />
+        </Field>
         <div>
           <span className="mb-1 block text-sm font-medium text-slate-700">{t('types.color')}</span>
           <div className="flex flex-wrap gap-2">

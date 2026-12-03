@@ -46,7 +46,10 @@ admins see **Script update available** on the Wallet, and the steps in **Setting
 1. Copy the [`Code.gs`](https://raw.githubusercontent.com/Yuvalbublil/Shovarim/main/apps-script/dist/Code.gs)
    link (the app has a button for it).
 2. On a computer, open the sheet ▸ **Extensions ▸ Apps Script**. Replace everything in `Code.gs`
-   with the new file and save (💾).
+   with the new file and save (💾). When [`appsscript.json`](../apps-script/src/appsscript.json)
+   changed too (the [Gmail import](#6-import-hever-vouchers-from-gmail-optional) added read-only Gmail
+   access), replace it as well (**Project Settings ⚙ ▸ Show "appsscript.json" manifest file in editor**)
+   and approve the new permission when Google asks.
 3. **Deploy ▸ Manage deployments ▸ ✏️ Edit ▸ Version: New version ▸ Deploy**. This keeps the same URL.
    Do not use *New deployment*: it gets a new URL, and every invite link would stop working.
 4. If the sheet asks for it, run **Shovarim ▸ Setup / repair**.
@@ -78,6 +81,42 @@ Members never see the notice. Until the script is updated, a new feature may sho
 
 Admins manage the people who share a group with them. The sheet menu (**Invite member…**,
 **Add member to group…**, **Revoke member…**) still works on a computer.
+
+## 6. Import Hever vouchers from Gmail (optional)
+
+Admins can add the vouchers bought on Hever ("חבר") straight from the sheet owner's Gmail:
+**Settings ▸ Import from Gmail ▸ Scan Gmail**.
+
+- **What it reads:** Hever's voucher emails (from `webmaster@icmega.org`, subject `כרטיס ל…`). The code
+  comes from the attached PDF's file name; the value from the voucher name (`למימוש 100 ₪`).
+- **Known types are added at once.** Good Pharm and Carrefour are known out of the box (Carrefour is
+  created as a type the first time, with default ₪300). Any other type is recognized when its name, or one
+  of its **Words in email voucher names** (Types ▸ ✏️), appears in the voucher name.
+- **The rest become suggestions.** Choose a type (or create one) and tap **Add**; "Recognize next time by"
+  saves a word on the type, so the next scan adds such vouchers by itself. **Ignore** hides one.
+- **Used vouchers:** emails labeled `שוברי חבר/שוברי חבר מנוצלים` are added as archived. A voucher whose
+  email gets that label later is archived on the next scan.
+- **Defaults:** each type can have a **default amount** (also filled in when you add a voucher by hand)
+  and a **default expiry**. The expiry printed on Hever vouchers is only inside the PDF's picture, so
+  imported vouchers take the type's default expiry.
+- Each email is read once; scanning again only reads new emails. Vouchers whose code is already in the
+  wallet (same group and type) are not added twice.
+
+One-time setup, by the sheet owner on a computer:
+
+1. Update the script as in [Updating the script later](#updating-the-script-later), **including
+   `appsscript.json`**: it adds read-only Gmail access (`gmail.readonly`) and turns on the Gmail service.
+   The web app runs as you, so it is your Gmail that is read; nobody else is asked for access.
+2. Reload the sheet, run **Shovarim ▸ Connect Gmail (Hever import)** and approve. Google warns that the
+   app is not verified (it is your own script): *Advanced ▸ Go to … (unsafe)*. The dialog then shows how
+   many Hever emails it found.
+3. Run **Shovarim ▸ Setup / repair**. It adds the `EmailImports` tab and the new `Types` columns.
+4. Deploy a new version (step 3 of the update), then in the app: **Settings ▸ Import from Gmail**.
+5. Optional: in **Types**, set Good Pharm's default amount (₪100) and default expiry.
+
+If you skip this, everything else keeps working; only the import page says that Gmail is not connected.
+If the script uses your own Google Cloud project (see *This app is blocked* below), also turn on the
+Gmail API there: **APIs & Services ▸ Library ▸ Gmail API ▸ Enable**.
 
 ## Setting up from a phone
 
@@ -114,6 +153,7 @@ Set `provider_key` on a type only once that provider exists (see [ROADMAP](ROADM
 | "Missing tab …" | Run **Shovarim ▸ Setup / repair**. |
 | Changes in the script don't show up | Deploy a **new version** of the existing deployment (step 3). |
 | "Script update available" stays after updating | Check that you chose **Edit ▸ Version: New version** on the existing deployment, not only saved the code. Then tap **Refresh**. |
-| "This app is blocked" after **Authorize** | Make sure the manifest is the repo's [`appsscript.json`](../apps-script/src/appsscript.json) (**Project Settings ⚙ ▸ Show "appsscript.json" manifest file in editor**), so the script only asks for access to this one sheet. If it is still blocked: create a [Google Cloud](https://console.cloud.google.com/) project, open **Google Auth Platform ▸ Get started** (Audience: *External*), then **Audience ▸ Test users** and add your own Gmail. In Apps Script, **Project Settings ▸ Google Cloud Platform (GCP) project ▸ Change project**, enter the project number, and authorize again. Once it works, **Audience ▸ Publish app**: approvals in testing mode can expire after about 7 days, and publishing needs no review because the script's permissions are not sensitive. |
+| "This app is blocked" after **Authorize** | Make sure the manifest is the repo's [`appsscript.json`](../apps-script/src/appsscript.json) (**Project Settings ⚙ ▸ Show "appsscript.json" manifest file in editor**), so the script only asks for access to this one sheet. If it is still blocked: create a [Google Cloud](https://console.cloud.google.com/) project, open **Google Auth Platform ▸ Get started** (Audience: *External*), then **Audience ▸ Test users** and add your own Gmail. In Apps Script, **Project Settings ▸ Google Cloud Platform (GCP) project ▸ Change project**, enter the project number, and authorize again. Once it works, **Audience ▸ Publish app**: approvals in testing mode can expire after about 7 days. Publishing needs no review for the sheet permissions. The Gmail import's read-only Gmail access is a restricted permission: Google keeps showing its "not verified" warning, which you, the only person who authorizes the script, accept once. |
+| Import from Gmail: "Gmail is not connected to the Google script yet" | Do the one-time setup in [step 6](#6-import-hever-vouchers-from-gmail-optional): the new `appsscript.json`, then **Shovarim ▸ Connect Gmail**. With your own Cloud project, also enable the Gmail API there. |
 | "Access blocked: … has not completed the Google verification process" (Error 403: access_denied) | Add your Gmail as a test user (**Google Auth Platform ▸ Audience ▸ Test users**), as in the row above. |
 | No Shovarim menu / no Extensions menu on the phone | Open the sheet in the browser as a desktop site (see [Setting up from a phone](#setting-up-from-a-phone)). |

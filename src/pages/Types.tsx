@@ -8,7 +8,7 @@ import { TypeFormSheet } from '../components/TypeFormSheet.tsx';
 import { Button, Card, IconButton } from '../components/ui.tsx';
 import { TypeDot } from '../components/voucher-bits.tsx';
 import { useI18n } from '../i18n/index.tsx';
-import { hostOf } from '../lib/format.ts';
+import { formatMoney, hostOf } from '../lib/format.ts';
 import { isInactive, typeName } from '../lib/vouchers.ts';
 
 export function Types() {
@@ -55,6 +55,7 @@ export function Types() {
                 <div className="flex flex-wrap gap-x-2 text-xs text-slate-500">
                   {ty.balance_url && <bdi dir="ltr">{hostOf(ty.balance_url)}</bdi>}
                   {ty.url_per_voucher && <span className="rounded-full bg-slate-100 px-2">{t('types.perVoucherBadge')}</span>}
+                  {ty.default_amount != null && <span>{t('types.defaultBadge', { amount: formatMoney(ty.default_amount, lang) })}</span>}
                   {counts.get(ty.id) ? <span>{t('types.vouchersCount', { n: counts.get(ty.id)! })}</span> : null}
                 </div>
               </div>

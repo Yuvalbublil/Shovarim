@@ -5,6 +5,7 @@ import { clearSession } from '../api/session.ts';
 import { PageHeader } from '../components/Layout.tsx';
 import { Forward, Refresh, Users } from '../components/icons.tsx';
 import { ScriptUpdateCard } from '../components/ScriptUpdate.tsx';
+import { MailIcon } from './GmailImport.tsx';
 import { Button, Card, Segmented, Spinner } from '../components/ui.tsx';
 import { useI18n, type Lang } from '../i18n/index.tsx';
 import { persister } from '../queryClient.ts';
@@ -83,6 +84,20 @@ export function Settings() {
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{t('people.title')}</span>
               <span className="block text-sm text-slate-600">{t('settings.peopleHint')}</span>
+            </span>
+            <Forward className="shrink-0 text-slate-400" />
+          </Link>
+        )}
+
+        {data.me.role === 'admin' && (
+          <Link
+            to="/import"
+            className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 active:bg-slate-50"
+          >
+            <MailIcon className="shrink-0 text-xl text-teal-700" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{t('gmail.settingsTitle')}</span>
+              <span className="block text-sm text-slate-600">{t('gmail.settingsHint')}</span>
             </span>
             <Forward className="shrink-0 text-slate-400" />
           </Link>

@@ -31,6 +31,9 @@ var SCHEMA = {
     ['created_at', 'text'],
     ['updated_at', 'text'],
     ['deleted', 'bool'],
+    ['default_amount', 'number'], // suggested amount for new vouchers of this type (empty = none)
+    ['default_expiry', 'date'], // expiry for imported vouchers when the email does not say
+    ['email_match', 'text'], // comma-separated words that mark a Hever (email) voucher name as this type
   ],
   Groups: [
     ['id', 'text'],
@@ -58,7 +61,7 @@ var SCHEMA = {
     ['link', 'text'], // per-voucher link, overrides the type's balance_url
     ['notes', 'text'],
     ['status', 'text'], // active | archived | deleted
-    ['source', 'text'], // manual | scan | import (future: email)
+    ['source', 'text'], // manual | scan | import | email
     ['created_by', 'text'],
     ['created_at', 'text'],
     ['updated_by', 'text'],
@@ -68,12 +71,30 @@ var SCHEMA = {
   History: [
     ['id', 'text'],
     ['voucher_id', 'text'],
-    ['kind', 'text'], // create | use | set_balance | edit | archive | restore | delete
+    ['kind', 'text'], // create | import_email | use | set_balance | edit | archive | restore | delete
     ['amount', 'number'], // balance change (negative when used)
     ['balance_after', 'number'],
     ['date', 'date'], // when it happened (may be in the past)
     ['note', 'text'],
     ['member_id', 'text'],
     ['at', 'text'], // when it was recorded
+  ],
+  /** One row per voucher found in an email (see gmail.js): added, waiting for a type, or ignored. */
+  EmailImports: [
+    ['id', 'text'],
+    ['message_id', 'text'], // Gmail message id
+    ['code', 'text'],
+    ['title', 'text'], // the voucher's name in the email
+    ['amount', 'number'], // value read from the name ("למימוש 100 ₪"); empty = not stated
+    ['quantity', 'number'],
+    ['purchased_at', 'date'],
+    ['used', 'bool'], // the email carries the "used" label
+    ['status', 'text'], // added | pending | ignored
+    ['type_id', 'text'],
+    ['voucher_id', 'text'],
+    ['group_id', 'text'],
+    ['scanned_at', 'text'],
+    ['resolved_by', 'text'],
+    ['resolved_at', 'text'],
   ],
 };

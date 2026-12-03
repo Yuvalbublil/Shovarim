@@ -13,6 +13,12 @@ export interface VoucherType {
   created_at: string;
   updated_at: string;
   deleted: boolean;
+  /** Suggested amount for new vouchers (null = none). Missing until Setup adds the column. */
+  default_amount?: number | null;
+  /** Expiry for imported vouchers when the email does not say (ISO or ''). */
+  default_expiry?: string;
+  /** Comma-separated words that mark a Hever (email) voucher name as this type. */
+  email_match?: string;
 }
 
 export interface Group {
@@ -45,7 +51,7 @@ export interface Voucher {
   last_checked_at: string;
 }
 
-export type HistoryKind = 'create' | 'use' | 'set_balance' | 'edit' | 'archive' | 'restore' | 'delete';
+export type HistoryKind = 'create' | 'import_email' | 'use' | 'set_balance' | 'edit' | 'archive' | 'restore' | 'delete';
 
 export interface HistoryEntry {
   id: string;
@@ -143,4 +149,7 @@ export interface TypeInput {
   url_per_voucher?: boolean;
   color?: string;
   notes?: string;
+  default_amount?: number | null;
+  default_expiry?: string;
+  email_match?: string;
 }

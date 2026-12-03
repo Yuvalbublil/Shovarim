@@ -154,6 +154,11 @@ and replace the *to check* marks.
 
 ## 2. Automatic adding from email
 
+**Done for Hever** (`apps-script/src/gmail.js`, `hever.js`; [SETUP step 6](SETUP.md#6-import-hever-vouchers-from-gmail-optional)):
+an admin scans from the app; known types are added (`source = email`, History `import_email`), the rest
+wait in the `EmailImports` tab as suggestions, and `Types.email_match` teaches new types. Still open below:
+other senders (Buyme, Multipass), a daily trigger, and forwarding from family members.
+
 - An Apps Script trigger searches the owner's Gmail (Buyme / Multipass / store gift-card emails,
   or anything labeled `Shovarim`). It runs the matching provider's `parseEmail` and de-duplicates by
   code + type + group. New vouchers get `source = email` and a History entry `import_email`.

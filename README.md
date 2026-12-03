@@ -8,6 +8,10 @@ data in your own Google Sheet.
   Anyone can add a type; admins edit or delete.
 - **Group wallets.** Vouchers belong to a household group, and only its members see them.
 - **Scan to add.** Read the barcode or QR with the camera, or from a photo or screenshot.
+- **Import from Gmail (Hever).** Admins tap *Scan Gmail*: Hever voucher emails of known types (Good
+  Pharm, Carrefour, or any type taught a word) are added with their code and value; the others wait as
+  suggestions to file under a type or ignore. See [SETUP step 6](docs/SETUP.md#6-import-hever-vouchers-from-gmail-optional).
+- **Defaults per type.** A default amount (filled in when adding a voucher) and a default expiry.
 - **Usage history.** Log "used ₪35", or override with "₪50 left" when you forgot to log.
   Every change is recorded with who made it and when.
 - **Expiry tracking.** Badges for vouchers expiring soon or already expired. Per-voucher links
@@ -31,6 +35,8 @@ minutes. Installed phones switch to it the next time the app is opened. Nobody h
 1. Copy [`Code.gs`](https://raw.githubusercontent.com/Yuvalbublil/Shovarim/main/apps-script/dist/Code.gs)
    (the card in Settings has a button for the link).
 2. On a computer, open the sheet ▸ **Extensions ▸ Apps Script**, replace everything in `Code.gs`, and save.
+   If [`appsscript.json`](apps-script/src/appsscript.json) changed too, replace it as well
+   (**Project Settings ▸ Show "appsscript.json"**) and approve when Google asks.
 3. **Deploy ▸ Manage deployments ▸ ✏️ Edit ▸ Version: New version ▸ Deploy.**
    Never use *New deployment*: it creates a new web-app URL, and every invite link stops working.
 4. If the sheet layout changed, run **Shovarim ▸ Setup / repair**. Existing data is kept.
@@ -44,8 +50,9 @@ data is refreshed; **Refresh** clears it.
 for "This app is blocked", see [SETUP troubleshooting](docs/SETUP.md#troubleshooting)), publish that
 project once everything works: **Google Auth Platform ▸ Audience ▸ Publish app**. While a project is
 in *Testing*, Google may expire your approval after about 7 days, and the app would stop reaching the
-sheet. Publishing does not need Google's review here, because the script only asks for access to
-this one sheet.
+sheet. Publishing does not need Google's review here: the script asks for this one sheet and, for the
+Gmail import, read-only access to your own Gmail. Google shows a "not verified" warning for the Gmail
+permission, which you accept once as the only person who authorizes the script.
 
 ## How it works
 
@@ -70,9 +77,9 @@ Phone (PWA, GitHub Pages)  ──HTTPS POST {token, action}──▶  Apps Scrip
 |---|---|
 | `src/` | The app (Vite, React 19, TypeScript, Tailwind CSS v4, vite-plugin-pwa) |
 | `src/i18n/` | Hebrew + English texts (`he.ts` must have every key of `en.ts`) |
-| `apps-script/src/` | The backend (Google Apps Script, plain ES2017) |
+| `apps-script/src/` | The backend (Google Apps Script, plain ES2017). `gmail.js` + `hever.js`: the Gmail import |
 | `apps-script/dist/Code.gs` | All backend files in one file, for pasting into the script editor (`npm run gas:bundle`) |
-| `dev/` | Fake Google runtime that runs the real backend in Node, with demo data |
+| `dev/` | Fake Google runtime that runs the real backend in Node, with demo data (and a demo Hever mailbox) |
 | `tests/` | Unit tests (Vitest) and the end-to-end browser test (`tests/e2e/run.mjs`) |
 
 ## Development

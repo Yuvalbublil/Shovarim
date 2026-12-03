@@ -22,6 +22,10 @@ function api_actions_() {
     newMemberLink: { fn: action_newMemberLink, write: true },
     revokeMember: { fn: action_revokeMember, write: true },
     setMemberGroups: { fn: action_setMemberGroups, write: true },
+    // Reads Gmail first, then takes the lock itself for the writing part (gmail.js).
+    gmailScan: { fn: action_gmailScan, write: false },
+    gmailImports: { fn: action_gmailImports, write: false },
+    gmailResolve: { fn: action_gmailResolve, write: true },
   };
 }
 

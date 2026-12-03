@@ -12,6 +12,7 @@
 import type { Connect, Plugin } from 'vite';
 import type { Gas, GasOptions } from './fake-gas.ts';
 import { createSeededGas, DEV_TOKENS } from './seed.ts';
+import { demoGmail } from './fake-gmail.ts';
 
 /** FAKE_SCRIPT_BUILD: unset = the current build, 'none' = no build id, 'old' = an outdated build. */
 export function fakeScriptBuild(env = process.env.FAKE_SCRIPT_BUILD): GasOptions['scriptBuild'] {
@@ -24,7 +25,8 @@ export function fakeScriptBuild(env = process.env.FAKE_SCRIPT_BUILD): GasOptions
 export function fakeApiPlugin(): Plugin {
   let gas: Gas | null = null;
   const delay = Number(process.env.FAKE_API_DELAY_MS || 300);
-  const seed = () => createSeededGas({ scriptBuild: fakeScriptBuild() });
+  // The demo admin can try Settings ▸ Import from Gmail on made-up Hever emails.
+  const seed = () => createSeededGas({ scriptBuild: fakeScriptBuild(), gmail: demoGmail() });
 
   const middleware: Connect.NextHandleFunction = (req, res, next) => {
     const url = req.url || '';

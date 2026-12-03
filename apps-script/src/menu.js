@@ -8,6 +8,8 @@ function onOpen() {
     .addItem('Invite member…', 'menu_invite')
     .addItem('Add member to group…', 'menu_addToGroup')
     .addItem('Revoke member…', 'menu_revoke')
+    .addSeparator()
+    .addItem('Connect Gmail (Hever import)', 'menu_gmail')
     .addToUi();
 }
 

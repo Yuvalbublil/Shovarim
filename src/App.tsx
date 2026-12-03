@@ -1,6 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { getSession } from './api/session.ts';
 import { Layout } from './components/Layout.tsx';
+import { GmailImport } from './pages/GmailImport.tsx';
 import { Join } from './pages/Join.tsx';
 import { People } from './pages/People.tsx';
 import { Settings } from './pages/Settings.tsx';
@@ -27,6 +28,7 @@ export function App() {
           <Route path="types" element={<Types />} />
           <Route path="settings" element={<Settings />} />
           <Route path="people" element={<People />} />
+          <Route path="import" element={<GmailImport />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

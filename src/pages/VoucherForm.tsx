@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client.ts';
 import { useAddVoucher, useData, useUpdateVoucher } from '../api/hooks.ts';
-import type { VoucherInput } from '../api/types.ts';
+import type { VoucherInput, VoucherType } from '../api/types.ts';
 import { BarcodeScanner } from '../components/BarcodeScanner.tsx';
 import { ScanIcon } from '../components/icons.tsx';
 import { PageHeader } from '../components/Layout.tsx';
@@ -28,7 +28,11 @@ export function VoucherForm({ mode }: { mode: 'new' | 'edit' }) {
   const [typeId, setTypeId] = useState(existing?.type_id || params.get('type') || '');
   const [code, setCode] = useState(existing?.code || '');
   const [pin, setPin] = useState(existing?.pin || '');
-  const [balance, setBalance] = useState('');
+  // A new voucher starts with its type's default amount; picking another type swaps it while untouched.
+  const defaultOf = (ty: VoucherType | undefined) => (ty?.default_amount != null ? String(ty.default_amount) : '');
+  const initialBalance = existing ? '' : defaultOf(data.types.find((ty) => ty.id === params.get('type')));
+  const [balance, setBalance] = useState(initialBalance);
+  const [autoBalance, setAutoBalance] = useState(initialBalance);
   const [original, setOriginal] = useState(existing?.original_amount != null ? String(existing.original_amount) : '');
   const [expiry, setExpiry] = useState(existing?.expiry || '');
   const [link, setLink] = useState(existing?.link || '');
@@ -50,6 +54,12 @@ export function VoucherForm({ mode }: { mode: 'new' | 'edit' }) {
     [data.types, existing?.type_id, lang],
   );
   const type = data.types.find((ty) => ty.id === typeId);
+  const chooseType = (ty: VoucherType | undefined) => {
+    setTypeId(ty?.id || '');
+    if (existing || (balance.trim() && balance !== autoBalance)) return;
+    setBalance(defaultOf(ty));
+    setAutoBalance(defaultOf(ty));
+  };
 
   if (mode === 'edit' && !existing) {
     return (
@@ -134,7 +144,9 @@ export function VoucherForm({ mode }: { mode: 'new' | 'edit' }) {
           <select
             className={inputClass}
             value={typeId}
-            onChange={(e) => (e.target.value === NEW_TYPE ? setAddingType(true) : setTypeId(e.target.value))}
+            onChange={(e) =>
+              e.target.value === NEW_TYPE ? setAddingType(true) : chooseType(data.types.find((ty) => ty.id === e.target.value))
+            }
           >
             <option value="" disabled>
               {t('form.chooseType')}
@@ -227,7 +239,7 @@ export function VoucherForm({ mode }: { mode: 'new' | 'edit' }) {
         <TypeFormSheet
           open
           onClose={() => setAddingType(false)}
-          onSaved={(ty) => setTypeId(ty.id)}
+          onSaved={chooseType}
         />
       )}
     </>

@@ -33,6 +33,23 @@ function types_assertUniqueName_(nameHe, nameEn, exceptId) {
   }
 }
 
+/** "GOOD PHARM ,  גוד פארם," -> "GOOD PHARM, גוד פארם": trimmed, comma-separated, no empty or repeated words. */
+function types_cleanMatch_(s) {
+  var seen = {};
+  return String(s || '')
+    .split(/[,\n]/)
+    .map(function (w) {
+      return w.replace(/\s+/g, ' ').trim();
+    })
+    .filter(function (w) {
+      var k = w.toLowerCase();
+      if (!w || seen[k]) return false;
+      seen[k] = true;
+      return true;
+    })
+    .join(', ');
+}
+
 /** Validates the editable fields present in `p`. */
 function types_fields_(p) {
   var f = {};
@@ -42,6 +59,9 @@ function types_fields_(p) {
   if (util_has(p, 'url_per_voucher')) f.url_per_voucher = util_bool(p.url_per_voucher);
   if (util_has(p, 'color')) f.color = util_color(p.color);
   if (util_has(p, 'notes')) f.notes = util_str(p.notes, 'notes', { max: 1000 });
+  if (util_has(p, 'default_amount')) f.default_amount = util_amount(p.default_amount, 'default_amount', { nullable: true });
+  if (util_has(p, 'default_expiry')) f.default_expiry = util_date(p.default_expiry, 'default_expiry');
+  if (util_has(p, 'email_match')) f.email_match = types_cleanMatch_(util_str(p.email_match, 'email_match', { max: 300 }));
   return f;
 }
 
@@ -63,6 +83,9 @@ function action_addType(member, p) {
     created_at: now,
     updated_at: now,
     deleted: false,
+    default_amount: f.default_amount === undefined ? null : f.default_amount,
+    default_expiry: f.default_expiry || '',
+    email_match: f.email_match || '',
   };
   db_insert('Types', t);
   return { type: db_clean(t) };

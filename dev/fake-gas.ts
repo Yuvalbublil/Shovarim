@@ -10,6 +10,7 @@
 import vm from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { readScriptSources, scriptBuildId } from '../scripts/script-build.mjs';
+import { createFakeGmail, type FakeGmailState } from './fake-gmail.ts';
 
 export type Cell = string | number | boolean | Date;
 
@@ -229,6 +230,8 @@ export interface GasOptions {
    * script from before build ids existed.
    */
   scriptBuild?: string | null;
+  /** A fake mailbox for the Gmail advanced service; without it `Gmail` is undefined (not connected). */
+  gmail?: FakeGmailState;
 }
 
 export function createGas(opts: GasOptions = {}): Gas {
@@ -257,6 +260,11 @@ export function createGas(opts: GasOptions = {}): Gas {
       // Apps Script returns signed bytes (-128..127).
       computeDigest: (_alg: string, value: string) =>
         Array.from(createHash('sha256').update(value, 'utf8').digest()).map((b) => (b > 127 ? b - 256 : b)),
+      base64Decode: (s: string) => Array.from(Buffer.from(s, 'base64')).map((b) => (b > 127 ? b - 256 : b)),
+      newBlob: (bytes: number[]) => ({
+        getDataAsString: (charset = 'UTF-8') =>
+          Buffer.from(bytes.map((b) => (b + 256) % 256)).toString(/^utf-?8$/i.test(charset) ? 'utf8' : 'latin1'),
+      }),
       formatDate: (date: Date, tz: string, fmt: string) => {
         if (fmt !== 'yyyy-MM-dd') throw new Error(`fake formatDate: unsupported format ${fmt}`);
         return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
@@ -287,6 +295,7 @@ export function createGas(opts: GasOptions = {}): Gas {
   };
 
   if (scriptBuild !== null) globals.SCRIPT_BUILD = scriptBuild;
+  if (opts.gmail) globals.Gmail = createFakeGmail(opts.gmail);
 
   const context = vm.createContext(globals);
   for (const f of readScriptSources()) vm.runInContext(f.text, context, { filename: f.name });
