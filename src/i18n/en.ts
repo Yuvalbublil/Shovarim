@@ -146,6 +146,19 @@ export const en = {
   'settings.version': 'Version {v}',
   'settings.peopleHint': 'Invite, new links and groups',
 
+  'script.updateTitle': 'Script update available',
+  'script.updateBody': 'The app was updated, and the Google script attached to the sheet needs the matching update. Some features may not work until it is updated.',
+  'script.step1': 'Copy the link to the new Code.gs, or open it.',
+  'script.copyLink': 'Copy Code.gs link',
+  'script.openLink': 'Open Code.gs',
+  'script.step2': 'On a computer, open the sheet ▸ Extensions ▸ Apps Script. Replace everything in Code.gs with the new file and save.',
+  'script.step3': 'Deploy ▸ Manage deployments ▸ ✏️ Edit ▸ Version: New version ▸ Deploy.',
+  'script.step3Warning': 'Not "New deployment": that changes the address and breaks everyone\'s links.',
+  'script.step4': 'If the sheet asks for it, run Shovarim ▸ Setup / repair.',
+  'script.refreshHint': 'Then tap Refresh to check again.',
+  'script.stillOutdated': 'The script is still the old version.',
+  'script.upToDate': 'The script is up to date.',
+
   'people.title': 'People',
   'people.hint': 'Everyone who shares a group with you. Each person has their own link.',
   'people.adminsOnly': 'Only admins can manage people.',
@@ -207,6 +220,7 @@ export const en = {
   'errors.self': 'You cannot revoke your own access.',
   'errors.last_group': 'Keep at least one group.',
   'errors.foreign_groups': 'This person is also in a group you are not in. Ask the sheet owner for their new link.',
+  'errors.scriptOutdated': 'This needs an update of the Google script. Ask the admin.',
   'errors.loadFailed': 'Could not load the vouchers',
 } as const;
 

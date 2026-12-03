@@ -90,6 +90,8 @@ const REASON_KEYS: Partial<Record<string, Key>> = {
 /** A friendly message for any error thrown by the API client. */
 export function errorMessage(err: unknown, t: T): string {
   if (err instanceof ApiError) {
+    // What scripts older than the app answer for actions they do not have yet.
+    if (err.message === 'Unknown action') return t('errors.scriptOutdated');
     const field = err.details && typeof err.details.field === 'string' ? err.details.field : '';
     const reason = err.details && typeof err.details.reason === 'string' ? err.details.reason : '';
     if (reason && REASON_KEYS[reason]) return t(REASON_KEYS[reason]!);

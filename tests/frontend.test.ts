@@ -5,6 +5,8 @@ import { buildInviteLink, isAllowedApiUrl, parseInvite } from '../src/api/sessio
 import { en } from '../src/i18n/en.ts';
 import { he } from '../src/i18n/he.ts';
 import { errorMessage, translate } from '../src/i18n/index.tsx';
+import { CODE_GS_URL, scriptOutdated } from '../src/lib/scriptUpdate.ts';
+import { scriptBuildId } from '../scripts/script-build.mjs';
 import { daysUntil, formatDate, formatMoney, parseAmount, todayIso } from '../src/lib/format.ts';
 import { buildWallet, expiryState, matchesSearch, typeName, voucherLink } from '../src/lib/vouchers.ts';
 
@@ -44,6 +46,22 @@ describe('i18n', () => {
     expect(errorMessage(new Error('boom'), t)).toBe(en['errors.server']);
     expect(errorMessage(new ApiError('forbidden', 'x', { reason: 'self' }), t)).toBe(en['errors.self']);
     expect(errorMessage(new ApiError('invalid', 'x', { field: 'groups', reason: 'last_group' }), t)).toBe(en['errors.last_group']);
+    expect(errorMessage(new ApiError('invalid', 'Unknown action'), t)).toBe(en['errors.scriptOutdated']);
+    expect(errorMessage(new ApiError('invalid', 'Unknown action.'), t)).toBe(en['errors.invalid']);
+  });
+});
+
+describe('script update', () => {
+  it('is needed when the deployed script differs from the one this app was built with', () => {
+    expect(__SCRIPT_BUILD__).toBe(scriptBuildId());
+    expect(scriptOutdated({ scriptBuild: scriptBuildId() })).toBe(false);
+    expect(scriptOutdated({ scriptBuild: '000000000000' })).toBe(true);
+    expect(scriptOutdated({ scriptBuild: '' })).toBe(true);
+    expect(scriptOutdated({})).toBe(true);
+  });
+
+  it('links to the raw Code.gs on main', () => {
+    expect(CODE_GS_URL).toBe('https://raw.githubusercontent.com/Yuvalbublil/Shovarim/main/apps-script/dist/Code.gs');
   });
 });
 

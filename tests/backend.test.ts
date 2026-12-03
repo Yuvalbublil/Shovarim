@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addMember, createGas, type Gas } from '../dev/fake-gas.ts';
 import { createSeededGas, DEV_TOKENS } from '../dev/seed.ts';
+import { fakeScriptBuild } from '../dev/vite-fake-api.ts';
+import { scriptBuildId } from '../scripts/script-build.mjs';
 
 const ADMIN = 'admin-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const MEMBER = 'member-token-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
@@ -461,5 +464,45 @@ describe('dev seed', () => {
     expect(res.data.vouchers.every((v: any) => v.group_id === res.data.me.groups[0])).toBe(true);
     const noa = seeded.post({ token: DEV_TOKENS.member, action: 'bootstrap', payload: {} }).data;
     expect(noa.groups).toHaveLength(2);
+  });
+});
+
+describe('script build id', () => {
+  it('is a stable 12-character hash written at the end of Code.gs', () => {
+    const id = scriptBuildId();
+    expect(id).toMatch(/^[0-9a-f]{12}$/);
+    expect(scriptBuildId()).toBe(id);
+    const bundle = readFileSync(new URL('../apps-script/dist/Code.gs', import.meta.url), 'utf8');
+    expect(bundle).toContain(`var SCRIPT_BUILD = '${id}';`);
+    expect(bundle.trimEnd().endsWith(`var SCRIPT_BUILD = '${id}';`)).toBe(true);
+  });
+
+  it('is returned by bootstrap and the health check', () => {
+    expect(ok(ADMIN, 'bootstrap').scriptBuild).toBe(scriptBuildId());
+    expect(ok(MEMBER, 'bootstrap').scriptBuild).toBe(scriptBuildId());
+    expect(gas.get().data.scriptBuild).toBe(scriptBuildId());
+  });
+
+  it('reports what the deployed script has, or nothing for scripts without one', () => {
+    const old = createGas({ scriptBuild: 'abcdef012345' });
+    expect(old.get().data.scriptBuild).toBe('abcdef012345');
+    const none = createGas({ scriptBuild: null });
+    expect(none.g.SCRIPT_BUILD).toBeUndefined();
+    expect(none.get().data.scriptBuild).toBe('');
+    none.g.setup_ensureTabs();
+    addMember(none, { name: 'Admin', role: 'admin', groups: [none.g.groups_create('בית').id], token: ADMIN });
+    expect(none.post({ token: ADMIN, action: 'bootstrap', payload: {} }).data.scriptBuild).toBe('');
+  });
+
+  it('dev server switch FAKE_SCRIPT_BUILD', () => {
+    expect(fakeScriptBuild(undefined)).toBeUndefined();
+    expect(fakeScriptBuild('')).toBeUndefined();
+    expect(fakeScriptBuild('none')).toBeNull();
+    expect(fakeScriptBuild('old')).not.toBe(scriptBuildId());
+    expect(createSeededGas({ scriptBuild: fakeScriptBuild('old') }).get().data.scriptBuild).not.toBe(scriptBuildId());
+  });
+
+  it('old scripts answer "Unknown action" for actions they do not have', () => {
+    expect(call(ADMIN, 'noSuchAction').error).toMatchObject({ code: 'invalid', message: 'Unknown action' });
   });
 });

@@ -116,7 +116,12 @@ function doPost(e) {
 
 /** Health check: open the web app URL in a browser to see that it is deployed. */
 function doGet() {
-  return api_json_({ ok: true, data: { app: 'shovarim', apiVersion: API_VERSION } });
+  return api_json_({ ok: true, data: { app: 'shovarim', apiVersion: API_VERSION, scriptBuild: api_scriptBuild_() } });
+}
+
+/** The build id that npm run gas:bundle appends to Code.gs ('' when the script was not built that way). */
+function api_scriptBuild_() {
+  return typeof SCRIPT_BUILD === 'undefined' ? '' : SCRIPT_BUILD;
 }
 
 function api_json_(obj) {
@@ -198,6 +203,7 @@ function action_bootstrap(member) {
       .map(db_clean),
     serverTime: util_nowIso(),
     apiVersion: API_VERSION,
+    scriptBuild: api_scriptBuild_(),
   };
 }
 
@@ -1116,3 +1122,8 @@ function action_deleteVoucher(member, p) {
   vouchers_log_(member, v.id, 'delete', null, v.balance, util_todayIso(), '');
   return { voucher: db_clean(updated), history: [] };
 }
+
+// ===== generated =====
+// Written by npm run gas:bundle from a hash of apps-script/src. The app compares it with its own
+// build to tell admins when this script needs an update.
+var SCRIPT_BUILD = '3dd653de715b';

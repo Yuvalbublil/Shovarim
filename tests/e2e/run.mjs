@@ -3,15 +3,20 @@
 //   npm run dev            (in another terminal)
 //   npm run test:e2e       (BASE_URL / PREVIEW_URL / SHOTS env vars are optional)
 // With PREVIEW_URL set (npm run build && npm run preview) it also checks offline use.
+// Script update reminder: run `FAKE_SCRIPT_BUILD=old npm run dev`, then `E2E_OUTDATED=1 npm run test:e2e`.
+// That runs only the reminder checks (the main run expects an up-to-date script).
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { he } from '../../src/i18n/he.ts';
 import { en } from '../../src/i18n/en.ts';
+import { scriptBuildId } from '../../scripts/script-build.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.BASE_URL || 'http://localhost:5173/Shovarim/';
 const PREVIEW = process.env.PREVIEW_URL || '';
 const SHOTS = process.env.SHOTS || 'test-results/e2e';
+const OUTDATED = process.env.E2E_OUTDATED === '1';
+const CODE_GS_URL = 'https://raw.githubusercontent.com/Yuvalbublil/Shovarim/main/apps-script/dist/Code.gs';
 mkdirSync(SHOTS, { recursive: true });
 
 const TOKENS = {
@@ -72,6 +77,82 @@ async function newPhone(browser) {
 const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 await fetch(new URL('/fake-api/reset', BASE), { method: 'POST' });
 
+function finish() {
+  console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
+  process.exit(failures ? 1 : 0);
+}
+
+const health = await (await fetch(new URL('/fake-api/exec', BASE))).json();
+if ((health.data.scriptBuild !== scriptBuildId()) !== OUTDATED) {
+  console.log(
+    OUTDATED
+      ? 'E2E_OUTDATED=1 needs a dev server started with FAKE_SCRIPT_BUILD=old.'
+      : `The dev server's script is not the current build (FAKE_SCRIPT_BUILD set?). Restart it without it, or set E2E_OUTDATED=1.`,
+  );
+  await browser.close();
+  process.exit(1);
+}
+
+// ---------------------------------------------------------------- outdated script (E2E_OUTDATED=1)
+if (OUTDATED) {
+  const notice = (page, dict) => page.getByRole('link', { name: dict['script.updateTitle'] });
+  const card = (page, dict) => page.getByRole('heading', { name: dict['script.updateTitle'] });
+
+  console.log('Script update reminder (admin):');
+  {
+    const { page, context } = await newPhone(browser);
+    await page.goto(joinUrl(BASE, TOKENS.admin));
+    await page.getByRole('button', { name: he['join.open'] }).click();
+    await page.getByRole('heading', { name: he['wallet.title'] }).waitFor();
+    await notice(page, he).waitFor();
+    check(true, 'the Wallet shows "script update available" to the admin');
+    await page.screenshot({ path: `${SHOTS}/20-script-notice-he.png` });
+    await notice(page, he).click();
+    await card(page, he).waitFor();
+    check(page.url().endsWith('#/settings'), 'the notice opens Settings');
+    check(await page.getByText(he['script.step3Warning']).isVisible(), 'the steps warn against "New deployment"');
+    await page.screenshot({ path: `${SHOTS}/21-script-card-he.png`, fullPage: true });
+    await page.getByRole('button', { name: he['script.copyLink'] }).click();
+    check((await page.evaluate(() => navigator.clipboard.readText())) === CODE_GS_URL, 'Copy puts the Code.gs link on the clipboard');
+    check((await page.getByRole('link', { name: he['script.openLink'] }).getAttribute('href')) === CODE_GS_URL, 'Open links to the raw Code.gs');
+    await page.getByRole('status').filter({ hasText: he['common.copied'] }).waitFor({ state: 'detached' });
+    // The card's own Refresh comes first (Settings ▸ Data has another).
+    await page.getByRole('button', { name: he['common.refresh'] }).first().click();
+    await page.getByRole('status').filter({ hasText: he['script.stillOutdated'] }).waitFor();
+    check(await card(page, he).isVisible(), 'Refresh checks again and the card stays while the script is old');
+    await page.getByRole('status').waitFor({ state: 'detached' });
+
+    await page.getByRole('tab', { name: 'English' }).click();
+    await card(page, en).waitFor();
+    await page.screenshot({ path: `${SHOTS}/22-script-card-en.png`, fullPage: true });
+    await page.getByRole('link', { name: en['nav.wallet'] }).click();
+    await notice(page, en).waitFor();
+    check(true, 'the notice is shown in English too');
+    await page.screenshot({ path: `${SHOTS}/23-script-notice-en.png` });
+    await page.reload();
+    await notice(page, en).waitFor();
+    check(true, 'the notice comes back after a reload');
+    await context.close();
+  }
+
+  console.log('Script update reminder (member):');
+  {
+    const { page, context } = await newPhone(browser);
+    await page.goto(joinUrl(BASE, TOKENS.member));
+    await page.getByRole('button', { name: he['join.open'] }).click();
+    await page.getByRole('heading', { name: he['wallet.title'] }).waitFor();
+    await page.getByText('2000000000016').waitFor();
+    check((await notice(page, he).count()) === 0, 'a member sees no notice on the Wallet');
+    await page.getByRole('link', { name: he['nav.settings'] }).click();
+    await page.getByRole('heading', { name: he['settings.title'] }).waitFor();
+    check((await card(page, he).count()) === 0, 'a member sees no update card in Settings');
+    await context.close();
+  }
+
+  await browser.close();
+  finish();
+}
+
 // ---------------------------------------------------------------- admin, Hebrew
 console.log('Admin (Hebrew):');
 {
@@ -96,6 +177,7 @@ console.log('Admin (Hebrew):');
   check(/889\.6/.test(total.replace(/,/g, '')), `wallet total is ₪889.6 (got "${total.replace(/\s+/g, ' ')}")`);
   check(await page.getByText(he['wallet.soonCount'].replace('{n}', '1')).isVisible(), 'shows 1 voucher expiring soon');
   check(!(await page.getByText('2000000000016').isVisible()), "another group's voucher is not shown");
+  check((await page.getByRole('link', { name: he['script.updateTitle'] }).count()) === 0, 'no script update notice while the script is current');
   await page.screenshot({ path: `${SHOTS}/03-wallet-he.png`, fullPage: true });
 
   await page.getByRole('button', { name: he['wallet.showInactive'].replace('{n}', '1') }).click();
@@ -211,6 +293,7 @@ console.log('Admin (Hebrew):');
   await page.getByRole('link', { name: he['nav.settings'] }).click();
   await page.getByRole('tab', { name: 'English' }).click();
   check(await page.evaluate(() => document.documentElement.dir) === 'ltr', 'English switches the layout to LTR');
+  check((await page.getByRole('heading', { name: en['script.updateTitle'] }).count()) === 0, 'no script update card while the script is current');
   await page.screenshot({ path: `${SHOTS}/09-settings-en.png`, fullPage: true });
   await page.getByRole('link', { name: en['nav.wallet'] }).click();
   await page.getByRole('heading', { name: en['wallet.title'] }).waitFor();
@@ -459,5 +542,4 @@ if (PREVIEW) {
 }
 
 await browser.close();
-console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
-process.exit(failures ? 1 : 0);
+finish();

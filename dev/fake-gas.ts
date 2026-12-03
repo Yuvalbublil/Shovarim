@@ -8,14 +8,10 @@
  * strings starting with "=" into formulas.
  */
 import vm from 'node:vm';
-import { readFileSync, readdirSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readScriptSources, scriptBuildId } from '../scripts/script-build.mjs';
 
 export type Cell = string | number | boolean | Date;
-
-const SRC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'apps-script', 'src');
 
 function isEmpty(v: unknown) {
   return v === '' || v === undefined || v === null;
@@ -225,8 +221,19 @@ export interface Gas {
   get(): any;
 }
 
-export function createGas(opts: { timeZone?: string } = {}): Gas {
+export interface GasOptions {
+  timeZone?: string;
+  /**
+   * The SCRIPT_BUILD that npm run gas:bundle appends to Code.gs. Defaults to the current build
+   * (an up-to-date deployment); another value acts like an outdated script, and null like a
+   * script from before build ids existed.
+   */
+  scriptBuild?: string | null;
+}
+
+export function createGas(opts: GasOptions = {}): Gas {
   const timeZone = opts.timeZone || 'Asia/Jerusalem';
+  const scriptBuild = opts.scriptBuild === undefined ? scriptBuildId() : opts.scriptBuild;
   const ss = new FakeSpreadsheet();
   const props = new Map<string, string>();
 
@@ -279,11 +286,10 @@ export function createGas(opts: { timeZone?: string } = {}): Gas {
     },
   };
 
+  if (scriptBuild !== null) globals.SCRIPT_BUILD = scriptBuild;
+
   const context = vm.createContext(globals);
-  const files = readdirSync(SRC_DIR)
-    .filter((f) => f.endsWith('.js'))
-    .sort();
-  for (const f of files) vm.runInContext(readFileSync(join(SRC_DIR, f), 'utf8'), context, { filename: f });
+  for (const f of readScriptSources()) vm.runInContext(f.text, context, { filename: f.name });
   const g = context as Record<string, any>;
 
   return {

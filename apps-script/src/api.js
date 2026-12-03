@@ -32,7 +32,12 @@ function doPost(e) {
 
 /** Health check: open the web app URL in a browser to see that it is deployed. */
 function doGet() {
-  return api_json_({ ok: true, data: { app: 'shovarim', apiVersion: API_VERSION } });
+  return api_json_({ ok: true, data: { app: 'shovarim', apiVersion: API_VERSION, scriptBuild: api_scriptBuild_() } });
+}
+
+/** The build id that npm run gas:bundle appends to Code.gs ('' when the script was not built that way). */
+function api_scriptBuild_() {
+  return typeof SCRIPT_BUILD === 'undefined' ? '' : SCRIPT_BUILD;
 }
 
 function api_json_(obj) {
@@ -114,5 +119,6 @@ function action_bootstrap(member) {
       .map(db_clean),
     serverTime: util_nowIso(),
     apiVersion: API_VERSION,
+    scriptBuild: api_scriptBuild_(),
   };
 }

@@ -1,5 +1,5 @@
 /** Demo data for local development and E2E tests. All codes are FAKE. */
-import { addMember, createGas, type Gas } from './fake-gas.ts';
+import { addMember, createGas, type Gas, type GasOptions } from './fake-gas.ts';
 
 export const DEV_TOKENS = {
   admin: 'dev-admin-token-0123456789abcdef0123456789abcdef',
@@ -13,8 +13,8 @@ function isoInDays(days: number) {
   return d.toLocaleDateString('sv-SE');
 }
 
-export function createSeededGas(): Gas {
-  const gas = createGas();
+export function createSeededGas(opts: GasOptions = {}): Gas {
+  const gas = createGas(opts);
   const g = gas.g;
   g.setup_ensureTabs();
   const home = g.groups_create('בית');

@@ -4,6 +4,7 @@ import { useBootstrap, useData } from '../api/hooks.ts';
 import { clearSession } from '../api/session.ts';
 import { PageHeader } from '../components/Layout.tsx';
 import { Forward, Refresh, Users } from '../components/icons.tsx';
+import { ScriptUpdateCard } from '../components/ScriptUpdate.tsx';
 import { Button, Card, Segmented, Spinner } from '../components/ui.tsx';
 import { useI18n, type Lang } from '../i18n/index.tsx';
 import { persister } from '../queryClient.ts';
@@ -48,6 +49,8 @@ export function Settings() {
     <>
       <PageHeader title={t('settings.title')} />
       <div className="space-y-4">
+        <ScriptUpdateCard />
+
         <Card>
           <h2 className="mb-2 font-semibold">{t('settings.language')}</h2>
           <LanguageSwitch />

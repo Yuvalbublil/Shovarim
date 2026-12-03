@@ -15,6 +15,8 @@ data in your own Google Sheet.
 - **Works offline in the shop.** The last copy of the wallet stays on the phone.
 - **People, from the phone.** Admins invite family members, make new links, revoke access and
   change groups in the app (Settings ▸ People).
+- **Script update reminder.** The app updates itself. When the Google script in the sheet needs
+  the matching update, admins see "Script update available" with the steps.
 
 **Setup:** [docs/SETUP.md](docs/SETUP.md) · **Future features:** [docs/ROADMAP.md](docs/ROADMAP.md)
 
@@ -60,6 +62,13 @@ npm run gas:bundle   # rebuild apps-script/dist/Code.gs after changing apps-scri
 `npm run dev` serves the real Apps Script code at `/fake-api/exec` through an in-memory fake of
 Google's services (`dev/fake-gas.ts`), so you can work without touching the real sheet.
 The demo data uses fake codes.
+
+`npm run gas:bundle` ends `Code.gs` with `SCRIPT_BUILD`, a hash of `apps-script/src`
+(`scripts/script-build.mjs`). The app is built with the same hash and shows admins the update
+reminder when the deployed script sends a different one. To see the reminder locally, start the dev
+server with `FAKE_SCRIPT_BUILD=old npm run dev` (`none` acts like a script from before build ids).
+The reminder's browser test needs that server: `E2E_OUTDATED=1 npm run test:e2e` runs only those
+checks, and the default `npm run test:e2e` expects a dev server without `FAKE_SCRIPT_BUILD`.
 
 ## Adding a voucher type
 

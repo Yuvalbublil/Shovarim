@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { useBootstrap, useData } from '../api/hooks.ts';
 import type { Group, Voucher, VoucherType } from '../api/types.ts';
 import { PageHeader } from '../components/Layout.tsx';
+import { ScriptUpdateNotice } from '../components/ScriptUpdate.tsx';
 import { ChevronDown, Plus, Refresh, Search, X } from '../components/icons.tsx';
 import { Card, IconButton, inputClass, Ltr } from '../components/ui.tsx';
 import { ExpiryBadge, Money, TypeDot } from '../components/voucher-bits.tsx';
@@ -58,6 +59,8 @@ export function Wallet() {
           </IconButton>
         }
       />
+
+      <ScriptUpdateNotice />
 
       <Card className="mb-4 bg-gradient-to-br from-teal-700 to-teal-900 text-white ring-0">
         <div className="text-sm opacity-80">{t('wallet.available')}</div>

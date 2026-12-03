@@ -112,6 +112,8 @@ export interface Bootstrap {
   history: HistoryEntry[];
   serverTime: string;
   apiVersion: number;
+  /** SCRIPT_BUILD of the deployed script; missing or '' from scripts older than build ids. */
+  scriptBuild?: string;
 }
 
 export interface MutationResult {

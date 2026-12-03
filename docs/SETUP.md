@@ -38,9 +38,22 @@ Your old `Sheet1`/`Sheet2` are untouched and stay as a backup.
 3. **Deploy**, approve the permissions (Google warns because the script is yours and unverified:
    *Advanced ▸ Go to … (unsafe)*), and copy the **Web app URL** (ends with `/exec`).
 
-**Updating the script later:** paste the new `Code.gs`, then **Deploy ▸ Manage deployments ▸ ✏️ Edit ▸
-Version: New version ▸ Deploy**. This keeps the same URL. (A *New deployment* gets a new URL,
-and every invite link would stop working.)
+### Updating the script later
+
+The app updates itself. The script does not: when a new version of the app needs a matching script,
+admins see **Script update available** on the Wallet, and the steps in **Settings**:
+
+1. Copy the [`Code.gs`](https://raw.githubusercontent.com/Yuvalbublil/Shovarim/main/apps-script/dist/Code.gs)
+   link (the app has a button for it).
+2. On a computer, open the sheet ▸ **Extensions ▸ Apps Script**. Replace everything in `Code.gs`
+   with the new file and save (💾).
+3. **Deploy ▸ Manage deployments ▸ ✏️ Edit ▸ Version: New version ▸ Deploy**. This keeps the same URL.
+   Do not use *New deployment*: it gets a new URL, and every invite link would stop working.
+4. If the sheet asks for it, run **Shovarim ▸ Setup / repair**.
+
+Then tap **Refresh** in the app. The notice goes away once the deployed script matches the app.
+Members never see the notice. Until the script is updated, a new feature may show
+"This needs an update of the Google script. Ask the admin."
 
 ## 4. Connect the sheet to the app
 
@@ -100,4 +113,7 @@ Set `provider_key` on a type only once that provider exists (see [ROADMAP](ROADM
 | "Your invite link is not valid anymore" | The member was revoked or got a new link, or the `Members` row was deleted. An admin makes a new link in **Settings ▸ People**. |
 | "Missing tab …" | Run **Shovarim ▸ Setup / repair**. |
 | Changes in the script don't show up | Deploy a **new version** of the existing deployment (step 3). |
+| "Script update available" stays after updating | Check that you chose **Edit ▸ Version: New version** on the existing deployment, not only saved the code. Then tap **Refresh**. |
+| "This app is blocked" after **Authorize** | Make sure the manifest is the repo's [`appsscript.json`](../apps-script/src/appsscript.json) (**Project Settings ⚙ ▸ Show "appsscript.json" manifest file in editor**), so the script only asks for access to this one sheet. If it is still blocked: create a [Google Cloud](https://console.cloud.google.com/) project, open **Google Auth Platform ▸ Get started** (Audience: *External*), then **Audience ▸ Test users** and add your own Gmail. In Apps Script, **Project Settings ▸ Google Cloud Platform (GCP) project ▸ Change project**, enter the project number, and authorize again. Once it works, **Audience ▸ Publish app**: approvals in testing mode can expire after about 7 days, and publishing needs no review because the script's permissions are not sensitive. |
+| "Access blocked: … has not completed the Google verification process" (Error 403: access_denied) | Add your Gmail as a test user (**Google Auth Platform ▸ Audience ▸ Test users**), as in the row above. |
 | No Shovarim menu / no Extensions menu on the phone | Open the sheet in the browser as a desktop site (see [Setting up from a phone](#setting-up-from-a-phone)). |

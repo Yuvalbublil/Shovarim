@@ -148,6 +148,19 @@ export const he: Dict = {
   'settings.version': 'גרסה {v}',
   'settings.peopleHint': 'הזמנות, קישורים חדשים וקבוצות',
 
+  'script.updateTitle': 'יש עדכון לסקריפט',
+  'script.updateBody': 'האפליקציה עודכנה, והסקריפט של Google שמחובר לגיליון צריך עדכון תואם. ייתכן שחלק מהאפשרויות לא יעבדו עד שיעודכן.',
+  'script.step1': 'מעתיקים את הקישור לקובץ Code.gs החדש, או פותחים אותו.',
+  'script.copyLink': 'העתקת הקישור',
+  'script.openLink': 'פתיחת Code.gs',
+  'script.step2': 'במחשב, פותחים את הגיליון ▸ תוספים ▸ Apps\u00a0Script. מחליפים את כל התוכן של Code.gs בקובץ החדש ושומרים.',
+  'script.step3': 'פריסה ▸ ניהול הפריסות ▸ ✏️ עריכה ▸ גרסה: גרסה חדשה ▸ פריסה.',
+  'script.step3Warning': 'לא "פריסה חדשה": היא משנה את הכתובת, וכל הקישורים של כולם יפסיקו לעבוד.',
+  'script.step4': 'אם הגיליון מבקש זאת, מריצים את Shovarim ▸ Setup / repair מתפריט הגיליון.',
+  'script.refreshHint': 'אחר כך לוחצים על רענון כדי לבדוק שוב.',
+  'script.stillOutdated': 'הסקריפט עדיין בגרסה הישנה.',
+  'script.upToDate': 'הסקריפט מעודכן.',
+
   'people.title': 'אנשים',
   'people.hint': 'כל מי שחולק איתך קבוצה. לכל אחד יש קישור אישי משלו.',
   'people.adminsOnly': 'רק מנהלים יכולים לנהל אנשים.',
@@ -209,5 +222,6 @@ export const he: Dict = {
   'errors.self': 'אי אפשר לבטל את הגישה של עצמך.',
   'errors.last_group': 'צריך להשאיר לפחות קבוצה אחת.',
   'errors.foreign_groups': 'האדם הזה נמצא גם בקבוצה שאינך חבר בה. בקשו קישור חדש מבעלי הגיליון.',
+  'errors.scriptOutdated': 'זה דורש עדכון של הסקריפט של Google. פנו למנהל/ת.',
   'errors.loadFailed': 'לא ניתן לטעון את השוברים',
 };

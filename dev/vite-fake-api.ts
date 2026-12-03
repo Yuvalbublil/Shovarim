@@ -5,14 +5,26 @@
  *   POST /fake-api/exec   -> doPost (same JSON protocol as the deployed web app)
  *   GET  /fake-api/exec   -> doGet health check
  *   POST /fake-api/reset  -> fresh demo data (used by E2E tests)
+ *
+ * FAKE_SCRIPT_BUILD=old (or any other id) acts like an outdated deployed script, and
+ * FAKE_SCRIPT_BUILD=none like a script from before build ids. Unset: up to date.
  */
 import type { Connect, Plugin } from 'vite';
-import type { Gas } from './fake-gas.ts';
+import type { Gas, GasOptions } from './fake-gas.ts';
 import { createSeededGas, DEV_TOKENS } from './seed.ts';
+
+/** FAKE_SCRIPT_BUILD: unset = the current build, 'none' = no build id, 'old' = an outdated build. */
+export function fakeScriptBuild(env = process.env.FAKE_SCRIPT_BUILD): GasOptions['scriptBuild'] {
+  if (!env) return undefined;
+  if (env === 'none') return null;
+  if (env === 'old') return '000000000000';
+  return env;
+}
 
 export function fakeApiPlugin(): Plugin {
   let gas: Gas | null = null;
   const delay = Number(process.env.FAKE_API_DELAY_MS || 300);
+  const seed = () => createSeededGas({ scriptBuild: fakeScriptBuild() });
 
   const middleware: Connect.NextHandleFunction = (req, res, next) => {
     const url = req.url || '';
@@ -25,11 +37,11 @@ export function fakeApiPlugin(): Plugin {
       return;
     }
     if (url.startsWith('/fake-api/reset')) {
-      gas = createSeededGas();
+      gas = seed();
       res.end('{"ok":true}');
       return;
     }
-    gas ||= createSeededGas();
+    gas ||= seed();
     if (req.method === 'GET') {
       res.end(JSON.stringify(gas.get()));
       return;
@@ -52,7 +64,8 @@ export function fakeApiPlugin(): Plugin {
         setTimeout(() => {
           server.config.logger.info(
             `\n  Fake API ready. Join as demo admin:\n  ${devJoinPath(base, DEV_TOKENS.admin)}\n` +
-              `  Join as a member of two groups:\n  ${devJoinPath(base, DEV_TOKENS.member)}\n`,
+              `  Join as a member of two groups:\n  ${devJoinPath(base, DEV_TOKENS.member)}\n` +
+              (process.env.FAKE_SCRIPT_BUILD ? `  FAKE_SCRIPT_BUILD=${process.env.FAKE_SCRIPT_BUILD}: the script acts outdated.\n` : ''),
           );
         }, 50);
       });
