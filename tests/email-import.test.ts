@@ -43,6 +43,18 @@ describe('email import helpers', () => {
     ]);
   });
 
+  it('groups used items the same way', () => {
+    const groups = groupSuggestions([
+      item({ id: 'a', title: 'A', status: 'used', purchased_at: '2026-02-01' }),
+      item({ id: 'b', title: 'A', status: 'used', purchased_at: '2026-04-01' }),
+      item({ id: 'c', title: 'B', status: 'used', purchased_at: '2026-03-01' }),
+    ]);
+    expect(groups.map((g) => [g.title, g.items.map((i) => i.id), g.latest])).toEqual([
+      ['A', ['a', 'b'], '2026-04-01'],
+      ['B', ['c'], '2026-03-01'],
+    ]);
+  });
+
   it('offers the built-in type of a name', () => {
     const movieland: HeverHint = {
       key: 'movieland',

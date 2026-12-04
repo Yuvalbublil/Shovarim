@@ -80,7 +80,7 @@ var SCHEMA = {
     ['member_id', 'text'],
     ['at', 'text'], // when it was recorded
   ],
-  /** One row per voucher found in an email (see gmail.js): added, waiting for a type, or ignored. */
+  /** One row per voucher found in an email (see gmail.js): added, waiting for a type, ignored or marked used. */
   EmailImports: [
     ['id', 'text'],
     ['message_id', 'text'], // Gmail message id
@@ -90,7 +90,7 @@ var SCHEMA = {
     ['quantity', 'number'],
     ['purchased_at', 'date'],
     ['used', 'bool'], // the email carries the "used" label
-    ['status', 'text'], // added | pending | ignored
+    ['status', 'text'], // added | pending | ignored | used (dismissed as used, no voucher) | nocode
     ['type_id', 'text'],
     ['voucher_id', 'text'],
     ['group_id', 'text'],

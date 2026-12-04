@@ -14,7 +14,8 @@ data in your own Google Sheet.
   Pharm, Carrefour, or any type taught a word) are added with their code and value; the others wait as
   suggestions to file under a type or ignore. Other common Hever brands (Movieland, Rami Levy,
   McDonald's, Wolt, FOX, Domino's, H&M and more) are offered as a one-tap suggested type; once it exists,
-  later emails of that brand are added by themselves. See [SETUP step 6](docs/SETUP.md#6-import-hever-vouchers-from-gmail-optional).
+  later emails of that brand are added by themselves. Vouchers already spent can be dismissed with *Used*
+  (or *Mark all as used*), undoable from the *Used* list. See [SETUP step 6](docs/SETUP.md#6-import-hever-vouchers-from-gmail-optional).
 - **Defaults per type.** A default amount (filled in when adding a voucher) and a default expiry.
 - **Usage history.** Log "used ₪35", or override with "₪50 left" when you forgot to log.
   Every change is recorded with who made it and when.

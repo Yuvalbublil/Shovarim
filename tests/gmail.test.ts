@@ -482,6 +482,94 @@ describe('suggested brands', () => {
   });
 });
 
+describe('marking suggestions as used', () => {
+  beforeEach(() => {
+    setup([
+      heverMessage('m5', TITLES.movie, '9900000000059'),
+      heverMessage('m6', TITLES.movie, '9900000000066'),
+      heverMessage('m7', TITLES.popcorn, '9900000000073'),
+      heverMessage('m8', TITLES.ramiLevy, '9900000000080'),
+    ]);
+    scan();
+  });
+  const idsOf = (title: string, status = 'pending') => imports().filter((i) => i.status === status && i.title === title).map((i) => i.id);
+
+  it('moves pending items to used without adding a voucher', () => {
+    const ids = idsOf(TITLES.movie);
+    const before = vouchers().length;
+    const r = ok(ADMIN, 'gmailResolve', { action: 'used', ids });
+    expect(r.items.map((i: { status: string }) => i.status)).toEqual(['used', 'used']);
+    expect(r.items[0]).toMatchObject({ hint: { key: 'movieland' }, resolved_by: expect.any(String) });
+    expect(r.vouchers).toEqual([]);
+    expect(r.type).toBeNull();
+    expect(vouchers()).toHaveLength(before);
+    expect(types().map((x) => x.name_en)).not.toContain('Movieland');
+  });
+
+  it('lists used items and puts them back with unuse', () => {
+    const ids = idsOf(TITLES.movie);
+    ok(ADMIN, 'gmailResolve', { action: 'used', ids });
+    expect(idsOf(TITLES.movie, 'used').sort()).toEqual([...ids].sort());
+    expect(imports().find((i) => i.id === ids[0])).toMatchObject({ status: 'used', hint: { key: 'movieland' } });
+    const r = ok(ADMIN, 'gmailResolve', { action: 'unuse', ids });
+    expect(r.items.map((i: { status: string }) => i.status)).toEqual(['pending', 'pending']);
+    expect(idsOf(TITLES.movie).sort()).toEqual([...ids].sort());
+  });
+
+  it('are not added or suggested again by a rescan, even once a matching type exists', () => {
+    const ids = idsOf(TITLES.movie);
+    ok(ADMIN, 'gmailResolve', { action: 'used', ids });
+    const ml = ok(ADMIN, 'addType', { name_he: 'מובילנד' }).type;
+    const r = scan();
+    // Only the waiting popcorn is filed under the new type.
+    expect(r.added).toEqual([{ type_id: ml.id, count: 1 }]);
+    expect(r.pending).toBe(1);
+    expect(vouchers().map((v) => v.code)).toEqual(['9900000000073']);
+    expect(idsOf(TITLES.movie, 'used').sort()).toEqual([...ids].sort());
+    expect(scan()).toMatchObject({ added: [], scanned: 0 });
+  });
+
+  it('marks many at once', () => {
+    mail.messages = Array.from({ length: 120 }, (_, i) => heverMessage(`u${i}`, TITLES.water, String(9900000000200 + i)));
+    scan();
+    scan();
+    scan();
+    const ids = imports()
+      .filter((i) => i.status === 'pending')
+      .map((i) => i.id);
+    expect(ids).toHaveLength(124);
+    // Some ids twice, and more than the old cap of 500 in one call.
+    const many = [...ids, ...ids, ...ids, ...ids, ...ids];
+    expect(many.length).toBeGreaterThan(500);
+    const r = ok(ADMIN, 'gmailResolve', { action: 'used', ids: many });
+    expect(r.items).toHaveLength(124);
+    expect(imports().filter((i) => i.status === 'pending')).toEqual([]);
+    expect(imports().filter((i) => i.status === 'used')).toHaveLength(124);
+    expect(call(ADMIN, 'gmailResolve', { action: 'used', ids: Array.from({ length: 1001 }, (_, i) => `e${i}`) }).error.code).toBe('invalid');
+  });
+
+  it('only acts on items in the right state', () => {
+    const movie = idsOf(TITLES.movie);
+    const popcorn = idsOf(TITLES.popcorn);
+    ok(ADMIN, 'gmailResolve', { action: 'ignore', ids: popcorn });
+    const rami = ok(ADMIN, 'gmailResolve', { action: 'add', ids: idsOf(TITLES.ramiLevy), hint: 'rami_levy' }).items[0];
+    // Ignored and added items are not pending: nothing changes.
+    expect(ok(ADMIN, 'gmailResolve', { action: 'used', ids: [...popcorn, rami.id] }).items).toEqual([]);
+    expect(gas.g.db_readAll('EmailImports').find((r: { id: string }) => r.id === rami.id).status).toBe('added');
+    expect(idsOf(TITLES.popcorn, 'ignored')).toEqual(popcorn);
+    // Pending items are not used, so unuse leaves them; restore does not touch used ones.
+    expect(ok(ADMIN, 'gmailResolve', { action: 'unuse', ids: movie }).items).toEqual([]);
+    ok(ADMIN, 'gmailResolve', { action: 'used', ids: movie });
+    expect(ok(ADMIN, 'gmailResolve', { action: 'restore', ids: movie }).items).toEqual([]);
+    expect(ok(ADMIN, 'gmailResolve', { action: 'add', ids: movie, hint: 'movieland' }).vouchers).toEqual([]);
+    expect(idsOf(TITLES.movie, 'used')).toHaveLength(2);
+  });
+
+  it('is for admins only', () => {
+    expect(call(MEMBER, 'gmailResolve', { action: 'used', ids: idsOf(TITLES.movie) }).error.code).toBe('forbidden');
+  });
+});
+
 describe('access and setup', () => {
   it('is for admins only', () => {
     setup([]);

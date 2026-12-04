@@ -94,6 +94,9 @@ Admins can add the vouchers bought on Hever ("חבר") straight from the sheet o
   of its **Words in email voucher names** (Types ▸ ✏️), appears in the voucher name.
 - **The rest become suggestions.** Choose a type (or create one) and tap **Add**; "Recognize next time by"
   saves a word on the type, so the next scan adds such vouchers by itself. **Ignore** hides one.
+- **Already used?** **Used** dismisses a suggestion without adding a voucher, and **Mark all as used**
+  does it for every waiting suggestion at once; both can be undone from the folded **Used** list, and
+  later scans never bring them back (Gmail itself is not changed).
 - **Suggested types for common brands.** Movieland, Rami Levy, McDonald's, Ne'eman Bakery, Roladin, Wolt,
   FOX, Spa Plus, Tel Aviv EAT, Mishloha, Domino's, H&M and Pango are not added by themselves: their
   suggestions get a one-tap **Add as "…"** button that creates the type (with its usual amount and the

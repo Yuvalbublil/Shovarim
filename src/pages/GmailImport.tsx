@@ -47,6 +47,7 @@ export function GmailImport() {
   const items = list.data?.items || [];
   const pending = useMemo(() => groupSuggestions(items.filter((i) => i.status === 'pending')), [items]);
   const ignored = useMemo(() => groupSuggestions(items.filter((i) => i.status === 'ignored')), [items]);
+  const used = useMemo(() => groupSuggestions(items.filter((i) => i.status === 'used')), [items]);
   const pendingCount = pending.reduce((n, g) => n + g.items.length, 0);
 
   if (!isAdmin) {
@@ -132,6 +133,7 @@ export function GmailImport() {
             </div>
           )}
           {!list.isLoading && !list.error && pending.length === 0 && <p className="px-1 py-4 text-slate-500">{t('gmail.noSuggestions')}</p>}
+          {pendingCount > 0 && <MarkAllUsed ids={pending.flatMap((g) => g.items.map((i) => i.id))} />}
           <div className="space-y-3">
             {pending.map((g) => (
               <SuggestionCard key={g.title} group={g} groupId={groupId} />
@@ -139,7 +141,8 @@ export function GmailImport() {
           </div>
         </section>
 
-        {ignored.length > 0 && <IgnoredList groups={ignored} />}
+        {used.length > 0 && <FoldedList groups={used} title="gmail.usedList" undo="unuse" undoLabel="gmail.unuse" />}
+        {ignored.length > 0 && <FoldedList groups={ignored} title="gmail.ignored" undo="restore" undoLabel="gmail.restore" />}
       </div>
     </>
   );
@@ -190,7 +193,7 @@ function SuggestionCard({ group, groupId }: { group: SuggestionGroup; groupId: s
     [data.types, lang],
   );
 
-  const act = async (action: 'add' | 'addHint' | 'ignore') => {
+  const act = async (action: 'add' | 'addHint' | 'ignore' | 'used') => {
     setError('');
     const payload: ResolveInput =
       action === 'addHint'
@@ -201,6 +204,7 @@ function SuggestionCard({ group, groupId }: { group: SuggestionGroup; groupId: s
     try {
       const r = await resolve.mutateAsync(payload);
       if (payload.action === 'add') toast(t('gmail.added', { n: r.vouchers.length }));
+      if (payload.action === 'used') toast(t('gmail.markedUsed', { n: r.items.length }));
     } catch (err) {
       setError(errorMessage(err, t));
     }
@@ -283,6 +287,9 @@ function SuggestionCard({ group, groupId }: { group: SuggestionGroup; groupId: s
         <Button className="flex-1" variant={hint ? 'secondary' : 'primary'} disabled={!typeId || resolve.isPending} onClick={() => act('add')}>
           {busy === 'add' ? <Spinner /> : t('gmail.addCount', { n })}
         </Button>
+        <Button variant="secondary" disabled={resolve.isPending} onClick={() => act('used')}>
+          {busy === 'used' ? <Spinner /> : t('gmail.markUsed')}
+        </Button>
         <Button variant="secondary" disabled={resolve.isPending} onClick={() => act('ignore')}>
           {t('gmail.ignore')}
         </Button>
@@ -312,13 +319,54 @@ function SuggestionCard({ group, groupId }: { group: SuggestionGroup; groupId: s
   );
 }
 
-function IgnoredList({ groups }: { groups: SuggestionGroup[] }) {
+/** "Mark all as used": dismisses every waiting suggestion in one go, after asking. */
+function MarkAllUsed({ ids }: { ids: string[] }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const resolve = useGmailResolve();
+  const [error, setError] = useState('');
+  const run = async () => {
+    if (!window.confirm(t('gmail.markAllUsedConfirm', { n: ids.length }))) return;
+    setError('');
+    try {
+      const r = await resolve.mutateAsync({ ids, action: 'used' });
+      toast(t('gmail.markedUsed', { n: r.items.length }));
+    } catch (err) {
+      setError(errorMessage(err, t));
+    }
+  };
+  return (
+    <div className="mb-3">
+      <Button variant="secondary" className="w-full" disabled={resolve.isPending} onClick={run}>
+        {resolve.isPending ? <Spinner /> : t('gmail.markAllUsed', { n: ids.length })}
+      </Button>
+      {error && (
+        <p className="mt-2 text-sm font-medium text-red-700" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A folded list of dismissed suggestions (ignored, or marked used), each with a button that puts it back. */
+function FoldedList({
+  groups,
+  title,
+  undo,
+  undoLabel,
+}: {
+  groups: SuggestionGroup[];
+  title: 'gmail.ignored' | 'gmail.usedList';
+  undo: 'restore' | 'unuse';
+  undoLabel: 'gmail.restore' | 'gmail.unuse';
+}) {
   const { t } = useI18n();
   const resolve = useGmailResolve();
   const n = groups.reduce((s, g) => s + g.items.length, 0);
   return (
     <details className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
-      <summary className="cursor-pointer font-semibold">{t('gmail.ignored', { n })}</summary>
+      <summary className="cursor-pointer font-semibold">{t(title, { n })}</summary>
       <ul className="mt-2 divide-y divide-slate-100">
         {groups.map((g) => (
           <li key={g.title} className="flex items-center gap-2 py-2">
@@ -326,12 +374,8 @@ function IgnoredList({ groups }: { groups: SuggestionGroup[] }) {
               {g.title}
               {g.items.length > 1 && <Ltr className="ms-1 font-semibold">×{g.items.length}</Ltr>}
             </span>
-            <Button
-              variant="ghost"
-              disabled={resolve.isPending}
-              onClick={() => resolve.mutate({ ids: g.items.map((i) => i.id), action: 'restore' })}
-            >
-              {t('gmail.restore')}
+            <Button variant="ghost" disabled={resolve.isPending} onClick={() => resolve.mutate({ ids: g.items.map((i) => i.id), action: undo })}>
+              {t(undoLabel)}
             </Button>
           </li>
         ))}

@@ -83,7 +83,7 @@ var SCHEMA = {
     ['member_id', 'text'],
     ['at', 'text'], // when it was recorded
   ],
-  /** One row per voucher found in an email (see gmail.js): added, waiting for a type, or ignored. */
+  /** One row per voucher found in an email (see gmail.js): added, waiting for a type, ignored or marked used. */
   EmailImports: [
     ['id', 'text'],
     ['message_id', 'text'], // Gmail message id
@@ -93,7 +93,7 @@ var SCHEMA = {
     ['quantity', 'number'],
     ['purchased_at', 'date'],
     ['used', 'bool'], // the email carries the "used" label
-    ['status', 'text'], // added | pending | ignored
+    ['status', 'text'], // added | pending | ignored | used (dismissed as used, no voucher) | nocode
     ['type_id', 'text'],
     ['voucher_id', 'text'],
     ['group_id', 'text'],
@@ -412,6 +412,8 @@ function db_clean(obj) {
  * at once; the rest wait in the EmailImports tab as suggestions until an admin picks a type or
  * ignores them. A suggestion of a suggested built-in brand (HEVER_HINTS with auto: false) can be
  * added in one tap, which creates that type. Emails with the "used" label become archived vouchers.
+ * An admin can also mark a suggestion as used (status "used"): it is dismissed without adding a
+ * voucher, and can be put back. Scans never touch used or ignored rows again.
  */
 
 var GMAIL_HEVER_QUERY = 'from:(webmaster@icmega.org OR webmaster@icmega.co.il) subject:כרטיס has:attachment';
@@ -419,6 +421,8 @@ var GMAIL_HEVER_QUERY = 'from:(webmaster@icmega.org OR webmaster@icmega.co.il) s
 var GMAIL_USED_LABEL = 'שוברי חבר/שוברי חבר מנוצלים';
 /** Emails read per scan call; the app calls again while some remain. */
 var GMAIL_BATCH = 40;
+/** Suggestions one gmailResolve call may act on (the app sends larger lists in parts). */
+var GMAIL_RESOLVE_MAX = 1000;
 
 /* ---------- Gmail access ---------- */
 
@@ -683,7 +687,7 @@ function gmail_suggestedHint_(title, types) {
   };
 }
 
-/** A waiting (or ignored) suggestion for the app, with its suggested type. */
+/** A waiting (or ignored, or used) suggestion for the app, with its suggested type. */
 function gmail_suggestion_(row, types) {
   var item = gmail_item_(row);
   item.hint = gmail_suggestedHint_(row.title, types);
@@ -789,6 +793,7 @@ function action_gmailScan(member, p) {
     });
 
     // Earlier emails: suggestions a newly taught type now recognizes, and vouchers marked used since.
+    // Only pending rows are matched again; ignored and used ones stay as the admin left them.
     rows.forEach(function (row) {
       var isUsed = !!used[row.message_id];
       var patch = {};
@@ -832,14 +837,14 @@ function action_gmailScan(member, p) {
   });
 }
 
-/** Suggestions waiting for a type, and the ones that were ignored; each with its suggested type (`hint`). */
+/** Suggestions waiting for a type, and the ones that were ignored or marked used; each with its suggested type (`hint`). */
 function action_gmailImports(member) {
   auth_requireAdmin(member);
   gmail_requireTab_();
   var types = db_readAll('Types');
   var items = db_readAll('EmailImports')
     .filter(function (r) {
-      return (r.status === 'pending' || r.status === 'ignored') && auth_inGroup(member, r.group_id);
+      return (r.status === 'pending' || r.status === 'ignored' || r.status === 'used') && auth_inGroup(member, r.group_id);
     })
     .map(function (r) {
       return gmail_suggestion_(r, types);
@@ -848,7 +853,9 @@ function action_gmailImports(member) {
 }
 
 /**
- * Acts on suggestions: { ids, action: 'add' | 'ignore' | 'restore', type_id?, hint?, group_id?, remember? }.
+ * Acts on suggestions: { ids, action: 'add' | 'ignore' | 'restore' | 'used' | 'unuse', type_id?, hint?, group_id?, remember? }.
+ * 'ignore' / 'used' dismiss waiting suggestions (no voucher is added); 'restore' / 'unuse' put them back.
+ * Up to GMAIL_RESOLVE_MAX ids per call, so "mark all as used" can send the whole list at once.
  * 'add' files them under `type_id`; `remember` (a word from the name) is added to the type's
  * email_match so the next scan recognizes such vouchers by itself.
  * Or 'add' with `hint` (a HEVER_HINTS key) instead of `type_id`: files them under that built-in
@@ -859,8 +866,8 @@ function action_gmailResolve(member, p) {
   auth_requireAdmin(member);
   gmail_requireTab_();
   var action = p.action;
-  if (['add', 'ignore', 'restore'].indexOf(action) < 0) throw new ApiError('invalid', 'action: unknown', { field: 'action', reason: 'unknown' });
-  if (!Array.isArray(p.ids) || !p.ids.length || p.ids.length > 500) {
+  if (['add', 'ignore', 'restore', 'used', 'unuse'].indexOf(action) < 0) throw new ApiError('invalid', 'action: unknown', { field: 'action', reason: 'unknown' });
+  if (!Array.isArray(p.ids) || !p.ids.length || p.ids.length > GMAIL_RESOLVE_MAX) {
     throw new ApiError('invalid', 'ids: required', { field: 'ids', reason: 'required' });
   }
   var wanted = {};
@@ -873,9 +880,10 @@ function action_gmailResolve(member, p) {
   var now = util_nowIso();
   var out = { items: [], vouchers: [], type: null };
 
-  if (action === 'ignore' || action === 'restore') {
-    var from = action === 'ignore' ? 'pending' : 'ignored';
-    var to = action === 'ignore' ? 'ignored' : 'pending';
+  var moves = { ignore: ['pending', 'ignored'], restore: ['ignored', 'pending'], used: ['pending', 'used'], unuse: ['used', 'pending'] };
+  if (moves[action]) {
+    var from = moves[action][0];
+    var to = moves[action][1];
     // The app puts these items in place of its copies, so they keep their suggested type.
     var allTypes = db_readAll('Types');
     rows.forEach(function (r) {
@@ -2146,4 +2154,4 @@ function action_deleteVoucher(member, p) {
 // ===== generated =====
 // Written by npm run gas:bundle from a hash of apps-script/src. The app compares it with its own
 // build to tell admins when this script needs an update.
-var SCRIPT_BUILD = 'e8723643e35f';
+var SCRIPT_BUILD = 'f242357d73d8';

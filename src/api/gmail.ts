@@ -6,7 +6,8 @@ import { BOOT_KEY, useBootstrap } from './hooks.ts';
 import { getSession } from './session.ts';
 import type { Voucher, VoucherType } from './types.ts';
 
-export type ImportStatus = 'added' | 'pending' | 'ignored';
+/** `used`: dismissed as already used, without adding a voucher (it can be put back). */
+export type ImportStatus = 'added' | 'pending' | 'ignored' | 'used';
 
 /**
  * A built-in Hever brand the app can create as a type in one tap (HEVER_HINTS in
@@ -66,7 +67,7 @@ export interface ScanResult {
 
 export interface ResolveInput {
   ids: string[];
-  action: 'add' | 'ignore' | 'restore';
+  action: 'add' | 'ignore' | 'restore' | 'used' | 'unuse';
   type_id?: string;
   /** Instead of `type_id`: a HeverHint key; the script creates that type if there is none yet. */
   hint?: string;
@@ -81,6 +82,9 @@ export interface ResolveResult {
 }
 
 export const IMPORTS_KEY = ['gmailImports'] as const;
+
+/** Ids per gmailResolve call (GMAIL_RESOLVE_MAX in apps-script/src/gmail.js); longer lists go in parts. */
+export const RESOLVE_MAX = 1000;
 
 export function useGmailImports() {
   const { data } = useBootstrap();
@@ -118,7 +122,17 @@ export function useGmailScan() {
 export function useGmailResolve() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: ResolveInput) => call<ResolveResult>('gmailResolve', payload),
+    mutationFn: async (payload: ResolveInput) => {
+      if (payload.ids.length <= RESOLVE_MAX) return call<ResolveResult>('gmailResolve', payload);
+      const out: ResolveResult = { items: [], vouchers: [], type: null };
+      for (let i = 0; i < payload.ids.length; i += RESOLVE_MAX) {
+        const r = await call<ResolveResult>('gmailResolve', { ...payload, ids: payload.ids.slice(i, i + RESOLVE_MAX) });
+        out.items.push(...r.items);
+        out.vouchers.push(...r.vouchers);
+        out.type = r.type || out.type;
+      }
+      return out;
+    },
     onSuccess: (r) => {
       qc.setQueryData<EmailImportsList>(IMPORTS_KEY, (old) => {
         if (!old) return old;
@@ -126,6 +140,8 @@ export function useGmailResolve() {
         return { ...old, items: old.items.map((i) => changed.get(i.id) || i).filter((i) => i.status !== 'added') };
       });
     },
+    // A long list sent in parts may have changed some items before failing: reload it.
+    onError: () => void qc.invalidateQueries({ queryKey: IMPORTS_KEY }),
     onSettled: (r) => {
       if (r && (r.vouchers.length || r.type)) void qc.invalidateQueries({ queryKey: BOOT_KEY });
     },
