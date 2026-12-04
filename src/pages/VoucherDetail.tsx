@@ -51,7 +51,7 @@ export function VoucherDetail() {
   const data = useData();
   const toast = useToast();
   const navigate = useNavigate();
-  const [updating, setUpdating] = useState(false);
+  const [updating, setUpdating] = useState<null | 'update' | 'check'>(null);
   const [showPin, setShowPin] = useState(false);
   const [atRegister, setAtRegister] = useState(false);
   const archive = useArchiveVoucher();
@@ -87,6 +87,8 @@ export function VoucherDetail() {
     const copied = await copyText(v.code);
     window.open(link, '_blank', 'noopener,noreferrer');
     if (copied) toast(t('voucher.checkBalanceHint'));
+    // When they come back from the site, the box for the balance it showed is ready.
+    setUpdating('check');
   };
 
   const run = async (fn: () => Promise<unknown>, done?: () => void) => {
@@ -178,7 +180,7 @@ export function VoucherDetail() {
                 <BarcodeIcon /> {t('register.show')}
               </Button>
             )}
-            <Button variant={v.code || v.link ? 'secondary' : 'primary'} onClick={() => setUpdating(true)}>
+            <Button variant={v.code || v.link ? 'secondary' : 'primary'} onClick={() => setUpdating('update')}>
               {t('voucher.updateBalance')}
             </Button>
             {link && (
@@ -231,7 +233,14 @@ export function VoucherDetail() {
         </Button>
       </div>
 
-      <UpdateBalanceSheet key={v.id + String(updating)} voucher={v} open={updating} onClose={() => setUpdating(false)} />
+      <UpdateBalanceSheet
+        key={v.id + String(updating)}
+        voucher={v}
+        open={updating !== null}
+        initialMode={updating === 'check' ? 'set' : undefined}
+        fromCheck={updating === 'check'}
+        onClose={() => setUpdating(null)}
+      />
       {atRegister && (
         <Suspense fallback={null}>
           <RegisterView voucher={v} title={typeName(type, lang)} onClose={closeRegister} />

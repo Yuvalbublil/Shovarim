@@ -88,6 +88,7 @@ export const he: Dict = {
   'update.date': 'תאריך',
   'update.note': 'הערה',
   'update.notePlaceholder': 'למשל: קניות',
+  'update.fromCheckHint': 'הקלידו את היתרה שהאתר הראה ולחצו Enter.',
   'update.unknownHint': 'היתרה לא ידועה, לכן יש לעדכן כמה נשאר.',
   'update.exceeds': 'הסכום גבוה מהיתרה ({amount}). אם היתרה לא מעודכנת, השתמשו ב"יתרה שנשארה".',
   'update.saved': 'היתרה עודכנה',

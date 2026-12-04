@@ -86,6 +86,7 @@ export const en = {
   'update.date': 'Date',
   'update.note': 'Note',
   'update.notePlaceholder': 'e.g. groceries',
+  'update.fromCheckHint': 'Type the balance the site showed and press Enter.',
   'update.unknownHint': 'The balance is unknown, so set how much is left.',
   'update.exceeds': 'That is more than the balance ({amount}). If the balance is out of date, use "Balance left".',
   'update.saved': 'Balance updated',

@@ -10,11 +10,24 @@ import { Button, Field, inputClass, Segmented, Sheet, Spinner } from './ui.tsx';
 type Mode = 'use' | 'set';
 
 /** "Amount used" subtracts from the balance; "Balance left" overrides it (e.g. after forgetting to log). */
-export function UpdateBalanceSheet({ voucher, open, onClose }: { voucher: Voucher; open: boolean; onClose: () => void }) {
+export function UpdateBalanceSheet({
+  voucher,
+  open,
+  onClose,
+  initialMode,
+  fromCheck = false,
+}: {
+  voucher: Voucher;
+  open: boolean;
+  onClose: () => void;
+  initialMode?: Mode;
+  /** Opened by "Check balance": the user comes back from the site and types the balance it showed. */
+  fromCheck?: boolean;
+}) {
   const { t, lang } = useI18n();
   const toast = useToast();
   const unknown = voucher.balance === null;
-  const [mode, setMode] = useState<Mode>(unknown ? 'set' : 'use');
+  const [mode, setMode] = useState<Mode>(initialMode ?? (unknown ? 'set' : 'use'));
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayIso());
   const [note, setNote] = useState('');
@@ -70,12 +83,17 @@ export function UpdateBalanceSheet({ voucher, open, onClose }: { voucher: Vouche
             { value: 'set', label: t('update.modeSet') },
           ]}
         />
-        {unknown && <p className="text-sm text-slate-600">{t('update.unknownHint')}</p>}
+        {fromCheck ? (
+          <p className="text-sm text-slate-600">{t('update.fromCheckHint')}</p>
+        ) : (
+          unknown && <p className="text-sm text-slate-600">{t('update.unknownHint')}</p>
+        )}
         <Field label={mode === 'use' ? t('update.amountUsed') : t('update.balanceLeft')}>
           <div className="relative">
             <input
               className={`${inputClass} pe-10 text-2xl font-semibold`}
               inputMode="decimal"
+              enterKeyHint="done"
               autoFocus
               value={amount}
               onChange={(e) => setAmount(e.target.value)}

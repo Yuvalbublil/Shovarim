@@ -309,6 +309,20 @@ console.log('Admin (Hebrew):');
   await register.waitFor({ state: 'detached' });
   check(await page.getByRole('button', { name: he['voucher.checkBalance'] }).isVisible(), 'check-balance button uses the type link');
 
+  // Check balance → back in the app, type the balance the site showed and press Enter
+  const [site] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.getByRole('button', { name: he['voucher.checkBalance'] }).click(),
+  ]);
+  await site.close();
+  await page.getByRole('dialog').waitFor();
+  check(await page.getByRole('tab', { name: he['update.modeSet'] }).getAttribute('aria-selected') === 'true', 'check balance opens "balance left"');
+  await page.getByLabel(he['update.balanceLeft']).fill('120');
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  const checked = await page.locator('li').first().innerText();
+  check(checked.includes(he['history.set_balance']) && checked.includes('120'), `checked balance is saved (latest history: "${checked.replace(/\s+/g, ' ')}")`);
+
   // Duplicate warning
   await page.goto(`${BASE}#/new`);
   await page.getByLabel(he['form.type']).selectOption({ label: 'קרפור' });
