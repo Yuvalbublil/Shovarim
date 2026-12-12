@@ -1729,10 +1729,10 @@ function menu_showLink_(name, link) {
  * or Carrefour voucher on Hever), and a reminder when the month is about to end without them.
  *
  * Goals live in the MonthlyGoals tab: anyone adds one, admins edit or delete. A goal counts the
- * purchases of any of its types made this month (Asia/Jerusalem):
- *   - Hever emails whose purchase date is this month (one email = its quantity), found by the daily
- *     trigger in Gmail and by the app's own scans (EmailImports);
- *   - vouchers added by hand in the app this month (emailed vouchers are counted from their email).
+ * purchases of any of its types made this month (Asia/Jerusalem): Hever emails whose purchase date
+ * (in the email's table) is this month, one email = its quantity, found by the daily trigger in Gmail
+ * and by the app's own scans (EmailImports). Vouchers added in the app do not count: when they were
+ * added says nothing about when they were bought (old vouchers are entered when the app is set up).
  * Everything is computed per month, so the counts start again from zero on the 1st.
  *
  * In the last MONTHLY_WINDOW_DAYS days of the month, while a goal is short, the app shows a banner,
@@ -1763,14 +1763,6 @@ function monthly_when_(today) {
   var last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   var daysLeft = last - d;
   return { month: today.slice(0, 7), daysLeft: daysLeft, inWindow: daysLeft < MONTHLY_WINDOW_DAYS };
-}
-
-/** 'yyyy-MM' of an ISO date-time (UTC) in the script's time zone; '' when unreadable. */
-function monthly_monthOf_(isoDateTime) {
-  if (!isoDateTime) return '';
-  var dt = new Date(isoDateTime);
-  if (isNaN(dt.getTime())) return String(isoDateTime).slice(0, 7);
-  return (util_normalizeDate(dt) || '').slice(0, 7);
 }
 
 /* ---------- goals ---------- */
@@ -1928,10 +1920,6 @@ function monthly_purchases_(month, types) {
       typeId = match.type ? match.type.id : '';
     }
     add(typeId, Math.max(1, Number(m.quantity) || 1));
-  });
-  db_readAll('Vouchers').forEach(function (v) {
-    if (v.status === 'deleted' || v.source === 'email') return;
-    if (monthly_monthOf_(v.created_at) === month) add(v.type_id, 1);
   });
   return counts;
 }
@@ -2596,4 +2584,4 @@ function action_deleteVoucher(member, p) {
 // ===== generated =====
 // Written by npm run gas:bundle from a hash of apps-script/src. The app compares it with its own
 // build to tell admins when this script needs an update.
-var SCRIPT_BUILD = '29b31dcb95df';
+var SCRIPT_BUILD = '0edfb090f7ba';

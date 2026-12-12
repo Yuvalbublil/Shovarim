@@ -132,8 +132,9 @@ usual ones the first time: **Good Pharm ×2** and **Rami Levy / Carrefour ×1** 
 those types if needed. Anyone can add more (pick one or more voucher types and how many per month); admins
 edit or delete them. If the list is empty, a button adds the usual ones again.
 
-- **Counted by themselves:** Hever emails bought this month (an email for 2 vouchers counts 2) and vouchers
-  added by hand this month. Vouchers imported from Gmail are counted once, from their email.
+- **Counted by themselves, from Hever emails only:** by the purchase date in the email (an email for 2
+  vouchers counts 2), not the day it was scanned. Vouchers added in the app do not count: old vouchers
+  are entered when the app is set up, so the day they were added says nothing about when they were bought.
 - **Starts again on the 1st** of every month (Israel time).
 - **In the last 7 days** of the month, while something is missing, the Wallet shows *Still to buy this month*.
 - **One email a month:** an admin turns on *Email me if something is missing* on that page. A daily

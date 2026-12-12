@@ -17,7 +17,7 @@ data in your own Google Sheet.
   later emails of that brand are added by themselves. Vouchers already spent can be dismissed with *Used*
   (or *Mark all as used*), undoable from the *Used* list. See [SETUP step 6](docs/SETUP.md#6-import-hever-vouchers-from-gmail-optional).
 - **Monthly purchases.** What the family buys every month (Good Pharm ×2, Rami Levy or Carrefour ×1, and
-  any you add), counted by themselves from Hever emails and vouchers added this month. In the month's last
+  any you add), counted by themselves from the purchase date in Hever emails. In the month's last
   week the Wallet shows what is missing, and the sheet owner gets one email that month if anything is.
   Starts again on the 1st. See [SETUP step 7](docs/SETUP.md#7-monthly-purchases-and-the-reminder-email-optional).
 - **Defaults per type.** A default amount (filled in when adding a voucher) and a default expiry.

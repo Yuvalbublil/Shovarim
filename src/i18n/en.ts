@@ -161,7 +161,7 @@ export const en = {
 
   'monthly.title': 'Monthly purchases',
   'monthly.settingsHint': 'What to buy every month, and a reminder before it ends',
-  'monthly.hint': 'What the family buys every month. Purchases count by themselves: Hever emails of this month and vouchers added this month. Counting starts again on the 1st.',
+  'monthly.hint': 'What the family buys every month. Purchases count by themselves from Hever emails, by the purchase date in the email. Vouchers added in the app do not count. Counting starts again on the 1st.',
   'monthly.add': 'Add',
   'monthly.newTitle': 'New monthly purchase',
   'monthly.editTitle': 'Edit monthly purchase',

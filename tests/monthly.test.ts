@@ -133,10 +133,18 @@ describe('counting this month', () => {
     expect(bought(daily('2026-12-12'))).toEqual([1, 0]);
   });
 
-  it('counts vouchers added by hand this month', () => {
+  it('does not count vouchers added in the app (old vouchers are entered when the app is set up)', () => {
     setup();
     ok(ADMIN, 'addVoucher', { group_id: home.id, type_id: typeId('Carrefour'), code: '123456', balance: 300 });
-    expect(boot().monthly.progress.map((p: any) => p.bought)).toEqual([0, 1]);
+    ok(ADMIN, 'addVoucher', { group_id: home.id, type_id: typeId('Good Pharm'), code: '654321', balance: 100, source: 'scan' });
+    expect(boot().monthly.progress.map((p: any) => p.bought)).toEqual([0, 0]);
+  });
+
+  it('counts by the purchase date in the email, not when it was scanned', () => {
+    setup([email('m1', TITLES.goodPharm, '2026-11-28'), email('m2', TITLES.goodPharm, '2026-12-02')]);
+    gas.setToday('2026-12-12');
+    ok(ADMIN, 'gmailScan', { group_id: home.id });
+    expect(boot().monthly.progress.map((p: any) => p.bought)).toEqual([1, 0]);
   });
 
   it('starts again from zero on the 1st', () => {
