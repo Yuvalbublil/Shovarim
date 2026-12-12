@@ -43,6 +43,10 @@ export const he: Dict = {
   'chart.other': 'אחר',
   'chart.empty': 'אין עדיין יתרה להצגה',
   'chart.unknown': 'לא כולל {n} שוברים שהיתרה שלהם לא ידועה',
+  'chart.open': 'פתיחה ›',
+  'chart.allTypes': '‹ כל הסוגים',
+  'chart.back': '‹ חזרה',
+  'chart.otherShare': '{pct} מהיתרה',
   'wallet.add': 'הוספת שובר',
 
   'voucher.code': 'מספר שובר',

@@ -8,7 +8,7 @@ import { errorMessage, translate } from '../src/i18n/index.tsx';
 import { CODE_GS_URL, scriptOutdated } from '../src/lib/scriptUpdate.ts';
 import { scriptBuildId } from '../scripts/script-build.mjs';
 import { daysUntil, formatDate, formatMoney, parseAmount, todayIso } from '../src/lib/format.ts';
-import { buildWallet, expiryState, matchesSearch, typeName, voucherLink, balanceSlices, CHART_OTHER } from '../src/lib/vouchers.ts';
+import { buildWallet, expiryState, matchesSearch, typeName, voucherLink, balanceParts, balanceSlices, CHART_OTHER } from '../src/lib/vouchers.ts';
 import {
   BARCODE_FORMATS,
   barcodeText,
@@ -144,16 +144,22 @@ describe('vouchers', () => {
     expect(buildWallet(vs, [t1, t2], { query: 'buyme' }).sections).toHaveLength(1);
   });
 
-  it('splits the balance by type for the pie chart, folding the smallest into Other', () => {
-    const types = Array.from({ length: 8 }, (_, i) => type({ id: `t${i}` }));
+  it('splits the balance by type for the pie chart, folding the smallest into an Other that opens', () => {
+    const types = Array.from({ length: 10 }, (_, i) => type({ id: `t${i}` }));
     const vs = types.map((ty, i) => voucher({ type_id: ty.id, balance: (i + 1) * 10 }));
     vs.push(voucher({ type_id: 't0', balance: null }), voucher({ type_id: 't1', balance: 0 }));
-    const slices = balanceSlices(buildWallet(vs, types, { today: TODAY }).sections);
-    expect(slices.map((s) => s.typeId)).toEqual(['t7', 't6', 't5', 't4', 't3', '']);
+    const parts = balanceParts(buildWallet(vs, types, { today: TODAY }).sections);
+    expect(parts.map((p) => p.typeId)).toEqual(['t9', 't8', 't7', 't6', 't5', 't4', 't3', 't2', 't1', 't0']);
+    const slices = balanceSlices(parts);
+    expect(slices.map((s) => s.typeId)).toEqual(['t9', 't8', 't7', 't6', 't5', 't4', 't3', '']);
     expect(slices.at(-1)).toMatchObject({ total: 60, color: CHART_OTHER });
+    expect(slices.at(-1)!.rest.map((p) => p.typeId)).toEqual(['t2', 't1', 't0']);
     expect(slices.reduce((n, s) => n + s.share, 0)).toBeCloseTo(1);
-    expect(new Set(slices.map((s) => s.color)).size).toBe(6);
-    expect(balanceSlices(buildWallet([voucher({ balance: 0 })], types).sections)).toEqual([]);
+    expect(new Set(slices.map((s) => s.color)).size).toBe(8);
+    // Opening Other: its types, each its own slice.
+    const inner = balanceSlices(slices.at(-1)!.rest);
+    expect(inner.map((s) => [s.typeId, Math.round(s.share * 100)])).toEqual([['t2', 50], ['t1', 33], ['t0', 17]]);
+    expect(balanceSlices(balanceParts(buildWallet([voucher({ balance: 0 })], types).sections))).toEqual([]);
   });
 
   it('sorts a type: expiring soon, unknown balance, least credit, then oldest bought', () => {

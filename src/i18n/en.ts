@@ -41,6 +41,10 @@ export const en = {
   'chart.other': 'Other',
   'chart.empty': 'No balance to show yet',
   'chart.unknown': 'Not included: {n} vouchers with an unknown balance',
+  'chart.open': 'Open ›',
+  'chart.allTypes': '‹ All types',
+  'chart.back': '‹ Back',
+  'chart.otherShare': '{pct} of the balance',
   'wallet.add': 'Add voucher',
 
   'voucher.code': 'Code',

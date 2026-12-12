@@ -9,7 +9,7 @@ import { BalanceChart } from '../components/BalanceChart.tsx';
 import { Card, IconButton, inputClass, Ltr, Sheet } from '../components/ui.tsx';
 import { ExpiryBadge, Money, TypeDot } from '../components/voucher-bits.tsx';
 import { useI18n } from '../i18n/index.tsx';
-import { balanceSlices, buildWallet, typeName } from '../lib/vouchers.ts';
+import { balanceParts, buildWallet, typeName } from '../lib/vouchers.ts';
 
 function PieIcon() {
   return (
@@ -57,7 +57,7 @@ export function Wallet() {
   const wallet = useMemo(() => buildWallet(data.vouchers, data.types, { query, groupId }), [data, query, groupId]);
   const typeById = useMemo(() => new Map(data.types.map((ty) => [ty.id, ty])), [data.types]);
   const groupById = useMemo(() => new Map(data.groups.map((g) => [g.id, g])), [data.groups]);
-  const slices = useMemo(() => balanceSlices(wallet.sections), [wallet.sections]);
+  const parts = useMemo(() => balanceParts(wallet.sections), [wallet.sections]);
   const multiGroup = data.groups.length > 1;
   const empty = data.vouchers.length === 0;
 
@@ -95,9 +95,11 @@ export function Wallet() {
         </div>
       </Card>
 
-      <Sheet open={showChart} title={t('chart.title')} onClose={() => setShowChart(false)}>
-        <BalanceChart slices={slices} total={wallet.total} unknownCount={wallet.unknownCount} />
-      </Sheet>
+      {showChart && (
+        <Sheet open title={t('chart.title')} onClose={() => setShowChart(false)}>
+          <BalanceChart parts={parts} unknownCount={wallet.unknownCount} />
+        </Sheet>
+      )}
 
       {!empty && (
         <div className="relative mb-3">

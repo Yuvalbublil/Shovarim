@@ -119,37 +119,49 @@ export function buildWallet(
 }
 
 /** Categorical colors for the balance chart, in fixed order (validated for color-blind separation). */
-export const CHART_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'];
+export const CHART_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 export const CHART_OTHER = '#94a3b8';
+
+export interface BalancePart {
+  typeId: string;
+  type: VoucherType | undefined;
+  total: number;
+}
 
 export interface BalanceSlice {
   /** The type's id, or '' for "Other" (the smaller types folded together). */
   typeId: string;
   type: VoucherType | undefined;
   total: number;
+  /** Share of the parts this chart shows (0..1). */
   share: number;
   color: string;
+  /** For "Other": the types folded into it, largest first. */
+  rest: BalancePart[];
+}
+
+/** The types with money left, largest first: what the balance pie chart splits. */
+export function balanceParts(sections: WalletSection[]): BalancePart[] {
+  return sections
+    .filter((s) => s.total > 0)
+    .map((s) => ({ typeId: s.typeId, type: s.type, total: s.total }))
+    .sort((a, b) => b.total - a.total);
 }
 
 /**
- * The wallet's known balance split by type, largest first, for the pie chart. At most `max` slices:
- * past that, the smallest types fold into one "Other" slice. Types with nothing left are left out.
+ * The pie chart's slices for some parts (largest first). At most `max` slices: past that, the smallest
+ * parts fold into one "Other" slice, which the chart can open to show them as a pie of their own.
  */
-export function balanceSlices(sections: WalletSection[], max = CHART_COLORS.length): BalanceSlice[] {
-  const parts = sections.filter((s) => s.total > 0).sort((a, b) => b.total - a.total);
-  const sum = parts.reduce((n, s) => n + s.total, 0);
+export function balanceSlices(parts: BalancePart[], max = CHART_COLORS.length): BalanceSlice[] {
+  const sorted = parts.filter((p) => p.total > 0).sort((a, b) => b.total - a.total);
+  const sum = sorted.reduce((n, p) => n + p.total, 0);
   if (!sum) return [];
-  const kept = parts.length > max ? parts.slice(0, max - 1) : parts;
-  const slices: BalanceSlice[] = kept.map((s, i) => ({
-    typeId: s.typeId,
-    type: s.type,
-    total: s.total,
-    share: s.total / sum,
-    color: CHART_COLORS[i]!,
-  }));
-  if (kept.length < parts.length) {
-    const rest = Math.round(parts.slice(kept.length).reduce((n, s) => n + s.total, 0) * 100) / 100;
-    slices.push({ typeId: '', type: undefined, total: rest, share: rest / sum, color: CHART_OTHER });
+  const kept = sorted.length > max ? sorted.slice(0, max - 1) : sorted;
+  const slices: BalanceSlice[] = kept.map((p, i) => ({ ...p, share: p.total / sum, color: CHART_COLORS[i]!, rest: [] }));
+  if (kept.length < sorted.length) {
+    const rest = sorted.slice(kept.length);
+    const total = Math.round(rest.reduce((n, p) => n + p.total, 0) * 100) / 100;
+    slices.push({ typeId: '', type: undefined, total, share: total / sum, color: CHART_OTHER, rest });
   }
   return slices;
 }
