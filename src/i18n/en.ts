@@ -275,7 +275,7 @@ export const en = {
   'errors.duplicate': 'Already exists.',
   'errors.busy': 'The server is busy, try again.',
   'errors.offline': 'No internet connection. Changes need a connection.',
-  'errors.network': 'Could not reach the server.',
+  'errors.network': 'Could not reach the server. If it keeps happening on every phone, the Google script probably needs to be approved again: the sheet owner runs Shovarim ▸ Connect Gmail in the sheet and approves, then opens the script\'s /exec link to check that it shows "ok":true.',
   'errors.server': 'Something went wrong on the server.',
   'errors.unknown_balance': 'The balance is unknown — set the balance left first.',
   'errors.exceeds_balance': 'The amount is more than the balance.',

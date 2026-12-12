@@ -276,7 +276,7 @@ export const he: Dict = {
   'errors.duplicate': 'כבר קיים.',
   'errors.busy': 'השרת עמוס, נסו שוב.',
   'errors.offline': 'אין חיבור לאינטרנט. שינויים דורשים חיבור.',
-  'errors.network': 'לא ניתן להתחבר לשרת.',
+  'errors.network': 'לא ניתן להתחבר לשרת. אם זה חוזר בכל הטלפונים, כנראה צריך לאשר מחדש את הסקריפט של Google: בעל/ת הגיליון מריצ/ה בגיליון Shovarim ▸ Connect Gmail ומאשר/ת, ואז פותח/ת את קישור ה־exec/ של הסקריפט ובודק/ת שמופיע "ok":true.',
   'errors.server': 'משהו השתבש בשרת.',
   'errors.unknown_balance': 'היתרה לא ידועה — עדכנו קודם כמה נשאר.',
   'errors.exceeds_balance': 'הסכום גבוה מהיתרה.',
