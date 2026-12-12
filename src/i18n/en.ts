@@ -36,6 +36,11 @@ export const en = {
   'wallet.noResults': 'Nothing matches your search',
   'wallet.showInactive': 'Used up & archived ({n})',
   'wallet.hideInactive': 'Hide used up & archived',
+  'wallet.breakdown': 'By type',
+  'chart.title': 'Available balance by type',
+  'chart.other': 'Other',
+  'chart.empty': 'No balance to show yet',
+  'chart.unknown': 'Not included: {n} vouchers with an unknown balance',
   'wallet.add': 'Add voucher',
 
   'voucher.code': 'Code',

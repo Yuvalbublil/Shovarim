@@ -117,3 +117,39 @@ export function buildWallet(
     soonCount: active.filter((v) => expiryState(v, opts.today) === 'soon').length,
   };
 }
+
+/** Categorical colors for the balance chart, in fixed order (validated for color-blind separation). */
+export const CHART_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'];
+export const CHART_OTHER = '#94a3b8';
+
+export interface BalanceSlice {
+  /** The type's id, or '' for "Other" (the smaller types folded together). */
+  typeId: string;
+  type: VoucherType | undefined;
+  total: number;
+  share: number;
+  color: string;
+}
+
+/**
+ * The wallet's known balance split by type, largest first, for the pie chart. At most `max` slices:
+ * past that, the smallest types fold into one "Other" slice. Types with nothing left are left out.
+ */
+export function balanceSlices(sections: WalletSection[], max = CHART_COLORS.length): BalanceSlice[] {
+  const parts = sections.filter((s) => s.total > 0).sort((a, b) => b.total - a.total);
+  const sum = parts.reduce((n, s) => n + s.total, 0);
+  if (!sum) return [];
+  const kept = parts.length > max ? parts.slice(0, max - 1) : parts;
+  const slices: BalanceSlice[] = kept.map((s, i) => ({
+    typeId: s.typeId,
+    type: s.type,
+    total: s.total,
+    share: s.total / sum,
+    color: CHART_COLORS[i]!,
+  }));
+  if (kept.length < parts.length) {
+    const rest = Math.round(parts.slice(kept.length).reduce((n, s) => n + s.total, 0) * 100) / 100;
+    slices.push({ typeId: '', type: undefined, total: rest, share: rest / sum, color: CHART_OTHER });
+  }
+  return slices;
+}

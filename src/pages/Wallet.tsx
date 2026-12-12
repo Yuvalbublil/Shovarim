@@ -5,10 +5,20 @@ import type { Group, Voucher, VoucherType } from '../api/types.ts';
 import { PageHeader } from '../components/Layout.tsx';
 import { ScriptUpdateNotice } from '../components/ScriptUpdate.tsx';
 import { ChevronDown, Plus, Refresh, Search, X } from '../components/icons.tsx';
-import { Card, IconButton, inputClass, Ltr } from '../components/ui.tsx';
+import { BalanceChart } from '../components/BalanceChart.tsx';
+import { Card, IconButton, inputClass, Ltr, Sheet } from '../components/ui.tsx';
 import { ExpiryBadge, Money, TypeDot } from '../components/voucher-bits.tsx';
 import { useI18n } from '../i18n/index.tsx';
-import { buildWallet, typeName } from '../lib/vouchers.ts';
+import { balanceSlices, buildWallet, typeName } from '../lib/vouchers.ts';
+
+function PieIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 12a9 9 0 1 1-9-9v9z" />
+      <path d="M15 3.5A9 9 0 0 1 20.5 9H15z" />
+    </svg>
+  );
+}
 
 function VoucherRow({ v, type, group }: { v: Voucher; type: VoucherType | undefined; group?: Group }) {
   const { t, lang } = useI18n();
@@ -42,10 +52,12 @@ export function Wallet() {
   const [query, setQuery] = useState('');
   const [groupId, setGroupId] = useState('');
   const [showInactive, setShowInactive] = useState(false);
+  const [showChart, setShowChart] = useState(false);
 
   const wallet = useMemo(() => buildWallet(data.vouchers, data.types, { query, groupId }), [data, query, groupId]);
   const typeById = useMemo(() => new Map(data.types.map((ty) => [ty.id, ty])), [data.types]);
   const groupById = useMemo(() => new Map(data.groups.map((g) => [g.id, g])), [data.groups]);
+  const slices = useMemo(() => balanceSlices(wallet.sections), [wallet.sections]);
   const multiGroup = data.groups.length > 1;
   const empty = data.vouchers.length === 0;
 
@@ -62,7 +74,16 @@ export function Wallet() {
 
       <ScriptUpdateNotice />
 
-      <Card className="mb-4 bg-gradient-to-br from-teal-700 to-teal-900 text-white ring-0">
+      <Card className="relative mb-4 bg-gradient-to-br from-teal-700 to-teal-900 text-white ring-0">
+        <button
+          type="button"
+          onClick={() => setShowChart(true)}
+          aria-label={t('chart.title')}
+          className="absolute inset-0 rounded-[inherit] active:bg-white/10"
+        />
+        <span className="pointer-events-none absolute end-4 top-4 flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium">
+          <PieIcon /> {t('wallet.breakdown')}
+        </span>
         <div className="text-sm opacity-80">{t('wallet.available')}</div>
         <Money value={wallet.total} className="block text-4xl font-bold" />
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm opacity-90">
@@ -73,6 +94,10 @@ export function Wallet() {
           )}
         </div>
       </Card>
+
+      <Sheet open={showChart} title={t('chart.title')} onClose={() => setShowChart(false)}>
+        <BalanceChart slices={slices} total={wallet.total} unknownCount={wallet.unknownCount} />
+      </Sheet>
 
       {!empty && (
         <div className="relative mb-3">

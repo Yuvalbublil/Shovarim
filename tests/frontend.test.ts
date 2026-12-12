@@ -8,7 +8,7 @@ import { errorMessage, translate } from '../src/i18n/index.tsx';
 import { CODE_GS_URL, scriptOutdated } from '../src/lib/scriptUpdate.ts';
 import { scriptBuildId } from '../scripts/script-build.mjs';
 import { daysUntil, formatDate, formatMoney, parseAmount, todayIso } from '../src/lib/format.ts';
-import { buildWallet, expiryState, matchesSearch, typeName, voucherLink } from '../src/lib/vouchers.ts';
+import { buildWallet, expiryState, matchesSearch, typeName, voucherLink, balanceSlices, CHART_OTHER } from '../src/lib/vouchers.ts';
 import {
   BARCODE_FORMATS,
   barcodeText,
@@ -142,6 +142,18 @@ describe('vouchers', () => {
     expect(w).toMatchObject({ total: 219.6, activeCount: 5, unknownCount: 1, soonCount: 1 });
     expect(buildWallet(vs, [t1, t2], { groupId: 'g2' }).total).toBe(7);
     expect(buildWallet(vs, [t1, t2], { query: 'buyme' }).sections).toHaveLength(1);
+  });
+
+  it('splits the balance by type for the pie chart, folding the smallest into Other', () => {
+    const types = Array.from({ length: 8 }, (_, i) => type({ id: `t${i}` }));
+    const vs = types.map((ty, i) => voucher({ type_id: ty.id, balance: (i + 1) * 10 }));
+    vs.push(voucher({ type_id: 't0', balance: null }), voucher({ type_id: 't1', balance: 0 }));
+    const slices = balanceSlices(buildWallet(vs, types, { today: TODAY }).sections);
+    expect(slices.map((s) => s.typeId)).toEqual(['t7', 't6', 't5', 't4', 't3', '']);
+    expect(slices.at(-1)).toMatchObject({ total: 60, color: CHART_OTHER });
+    expect(slices.reduce((n, s) => n + s.share, 0)).toBeCloseTo(1);
+    expect(new Set(slices.map((s) => s.color)).size).toBe(6);
+    expect(balanceSlices(buildWallet([voucher({ balance: 0 })], types).sections)).toEqual([]);
   });
 
   it('sorts a type: expiring soon, unknown balance, least credit, then oldest bought', () => {

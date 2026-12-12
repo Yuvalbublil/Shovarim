@@ -38,6 +38,11 @@ export const he: Dict = {
   'wallet.noResults': 'לא נמצאו תוצאות',
   'wallet.showInactive': 'מנוצלים ובארכיון ({n})',
   'wallet.hideInactive': 'הסתרת מנוצלים ובארכיון',
+  'wallet.breakdown': 'לפי סוג',
+  'chart.title': 'היתרה הזמינה לפי סוג',
+  'chart.other': 'אחר',
+  'chart.empty': 'אין עדיין יתרה להצגה',
+  'chart.unknown': 'לא כולל {n} שוברים שהיתרה שלהם לא ידועה',
   'wallet.add': 'הוספת שובר',
 
   'voucher.code': 'מספר שובר',
