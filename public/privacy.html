@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy policy · Shovarim</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; color: #1f2937; }
+      h1, h2 { color: #0f766e; }
+      [dir='rtl'] { text-align: right; }
+    </style>
+  </head>
+  <body>
+    <h1>Shovarim · Privacy policy</h1>
+    <p>Shovarim is a private family wallet for vouchers and gift cards. It is run by its owner for their own family; it is not a commercial service.</p>
+
+    <h2>What data is kept, and where</h2>
+    <ul>
+      <li>All data (vouchers, voucher types, usage history, members and groups) is kept in the owner's own Google Sheet, through a Google Apps Script that runs under the owner's Google account.</li>
+      <li>On each phone, the app keeps the member's invite token, language choice and the last copy of the wallet, so it works offline. Signing out removes them.</li>
+      <li>The app has no other server, no analytics, no ads and no tracking.</li>
+    </ul>
+
+    <h2>Google user data</h2>
+    <ul>
+      <li>The script asks for access to the one spreadsheet it is attached to, to store the wallet.</li>
+      <li>If the owner turns on the Gmail import, the script reads (read-only) the owner's voucher emails from Hever, to add their voucher code and value to the wallet. It never sends, changes or deletes email.</li>
+      <li>Only the owner's own Google account is accessed. Other family members never grant Google access; they use a personal invite link.</li>
+      <li>Google user data is not sold, shared with or transferred to anyone, and is not used for advertising. Its use complies with the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</li>
+    </ul>
+
+    <h2>Removing data</h2>
+    <p>The owner can delete any data directly in the Google Sheet, revoke a member in Settings ▸ People, and remove the script's access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+
+    <h2>Contact</h2>
+    <p>Questions: open an issue at <a href="https://github.com/Yuvalbublil/Shovarim/issues">github.com/Yuvalbublil/Shovarim</a>.</p>
+
+    <hr />
+    <div dir="rtl" lang="he">
+      <h2>מדיניות פרטיות בקצרה</h2>
+      <p>כל המידע נשמר בגיליון Google של בעל הגיליון בלבד. אין שרת נוסף, אין אנליטיקה ואין פרסומות. ייבוא מ־Gmail קורא בלבד את מיילי השוברים של חבר מתיבת הדואר של בעל הגיליון, ולא שולח, משנה או מוחק דבר. המידע לא נמסר לאף אחד.</p>
+    </div>
+  </body>
+</html>
