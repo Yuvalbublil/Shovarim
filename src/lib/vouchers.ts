@@ -37,14 +37,32 @@ export function matchesSearch(v: Voucher, t: VoucherType | undefined, query: str
   return [t?.name_he, t?.name_en, v.notes].some((s) => (s || '').toLowerCase().includes(q));
 }
 
-export function compareVouchers(a: Voucher, b: Voucher) {
-  // Soonest expiry first (no expiry last), then the larger balance.
-  if (a.expiry !== b.expiry) {
-    if (!a.expiry) return 1;
-    if (!b.expiry) return -1;
-    return a.expiry < b.expiry ? -1 : 1;
-  }
-  return (b.balance ?? -1) - (a.balance ?? -1);
+/** When the voucher was bought: the purchase date the Gmail import writes in the notes ("נרכש 08/05/2025"),
+ *  else when it was added to the wallet. ISO yyyy-mm-dd… so it compares as text. */
+export function boughtAt(v: Pick<Voucher, 'notes' | 'created_at'>) {
+  const m = /נרכש (\d{2})\/(\d{2})\/(\d{4})/.exec(v.notes || '');
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : v.created_at || '';
+}
+
+/**
+ * The order inside a type: vouchers expiring within SOON_DAYS (or already expired) first, soonest first;
+ * then the ones with an unknown balance, as a reminder to check them; then the least credit left first,
+ * so the nearly used ones are spent before full ones. Same credit: the oldest first.
+ */
+export function compareVouchers(a: Voucher, b: Voucher, today?: string) {
+  const urgent = (v: Voucher) => {
+    const s = expiryState(v, today);
+    return s === 'soon' || s === 'expired';
+  };
+  const ua = urgent(a);
+  const ub = urgent(b);
+  if (ua !== ub) return ua ? -1 : 1;
+  if (ua && a.expiry !== b.expiry) return a.expiry < b.expiry ? -1 : 1;
+  if ((a.balance === null) !== (b.balance === null)) return a.balance === null ? -1 : 1;
+  if (a.balance !== null && b.balance !== null && a.balance !== b.balance) return a.balance - b.balance;
+  const da = boughtAt(a);
+  const db = boughtAt(b);
+  return da === db ? 0 : da < db ? -1 : 1;
 }
 
 export interface WalletSection {
@@ -76,7 +94,7 @@ export function buildWallet(
       (!opts.groupId || v.group_id === opts.groupId) &&
       matchesSearch(v, typeById.get(v.type_id), opts.query || ''),
   );
-  const active = shown.filter((v) => !isInactive(v)).sort(compareVouchers);
+  const active = shown.filter((v) => !isInactive(v)).sort((a, b) => compareVouchers(a, b, opts.today));
   const byType = new Map<string, WalletSection>();
   for (const v of active) {
     let s = byType.get(v.type_id);

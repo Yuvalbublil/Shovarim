@@ -137,11 +137,26 @@ describe('vouchers', () => {
     const w = buildWallet(vs, [t1, t2], { today: TODAY });
     expect(w.sections.map((s) => s.typeId)).toEqual(['t2', 't1']);
     expect(w.sections[1]).toMatchObject({ total: 21.6, unknown: 1 });
-    expect(w.sections[1].vouchers.map((v) => v.balance)).toEqual([1.1, 20.5, null]);
+    expect(w.sections[1].vouchers.map((v) => v.balance)).toEqual([1.1, null, 20.5]);
     expect(w.inactive).toHaveLength(2);
     expect(w).toMatchObject({ total: 219.6, activeCount: 5, unknownCount: 1, soonCount: 1 });
     expect(buildWallet(vs, [t1, t2], { groupId: 'g2' }).total).toBe(7);
     expect(buildWallet(vs, [t1, t2], { query: 'buyme' }).sections).toHaveLength(1);
+  });
+
+  it('sorts a type: expiring soon, unknown balance, least credit, then oldest bought', () => {
+    const t1 = type({ id: 't1' });
+    const vs = [
+      voucher({ id: 'full-new', type_id: 't1', balance: 300, notes: 'חבר · … · נרכש 17/04/2026', created_at: '2026-12-04T06:00:00Z' }),
+      voucher({ id: 'full-old', type_id: 't1', balance: 300, notes: 'חבר · … · נרכש 08/05/2025', created_at: '2026-12-04T07:00:00Z' }),
+      voucher({ id: 'manual', type_id: 't1', balance: 300, notes: '', created_at: '2026-01-10T07:00:00Z' }),
+      voucher({ id: 'little', type_id: 't1', balance: 20, expiry: '2029-01-01' }),
+      voucher({ id: 'unknown', type_id: 't1', balance: null }),
+      voucher({ id: 'soon', type_id: 't1', balance: 300, expiry: '2026-12-20' }),
+      voucher({ id: 'expired', type_id: 't1', balance: 300, expiry: '2026-01-01' }),
+    ];
+    const w = buildWallet(vs, [t1], { today: TODAY });
+    expect(w.sections[0].vouchers.map((v) => v.id)).toEqual(['expired', 'soon', 'unknown', 'little', 'full-old', 'manual', 'full-new']);
   });
 });
 
