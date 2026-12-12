@@ -112,6 +112,45 @@ export interface InviteInput {
   admin?: boolean;
 }
 
+/** Something to buy every calendar month: any of `type_ids`, `count` times. */
+export interface MonthlyGoal {
+  id: string;
+  /** '' = named after its types */
+  label: string;
+  /** Comma-separated type ids */
+  type_ids: string;
+  count: number;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  deleted: boolean;
+}
+
+/** This month's progress (worked out by the script, Israel time). */
+export interface MonthlyStatus {
+  /** yyyy-MM */
+  month: string;
+  today: string;
+  /** Days after today until the month ends (0 on the last day). */
+  days_left: number;
+  /** In the last 7 days of the month. */
+  in_window: boolean;
+  complete: boolean;
+  /** The once-a-month reminder email is on. */
+  email_on: boolean;
+  /** This month's reminder email was sent. */
+  email_sent: boolean;
+  /** When Gmail was last read for this month ('' = not yet). */
+  checked_at: string;
+  progress: { goal_id: string; bought: number; count: number }[];
+}
+
+export interface GoalInput {
+  label?: string;
+  type_ids?: string[];
+  count?: number;
+}
+
 export interface Bootstrap {
   me: Me;
   groups: Group[];
@@ -119,6 +158,9 @@ export interface Bootstrap {
   types: VoucherType[];
   vouchers: Voucher[];
   history: HistoryEntry[];
+  /** Missing from scripts older than monthly goals. */
+  goals?: MonthlyGoal[];
+  monthly?: MonthlyStatus | null;
   serverTime: string;
   apiVersion: number;
   /** SCRIPT_BUILD of the deployed script; missing or '' from scripts older than build ids. */
@@ -128,6 +170,10 @@ export interface Bootstrap {
 export interface MutationResult {
   voucher?: Voucher;
   type?: VoucherType;
+  types?: VoucherType[];
+  goal?: MonthlyGoal;
+  goals?: MonthlyGoal[];
+  monthly?: MonthlyStatus;
   history?: HistoryEntry[];
 }
 

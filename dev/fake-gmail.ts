@@ -47,6 +47,8 @@ function matches(m: FakeGmailMessage, q: string) {
   const subject = q.match(/subject:(\S+)/);
   if (subject && !m.subject.includes(subject[1])) return false;
   if (/has:attachment/.test(q) && !(m.attachments || []).length) return false;
+  const after = q.match(/after:(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+  if (after && Date.parse(m.date || '2026-01-01T10:00:00Z') < Date.UTC(+after[1], +after[2] - 1, +after[3])) return false;
   return true;
 }
 

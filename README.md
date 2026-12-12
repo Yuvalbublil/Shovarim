@@ -16,6 +16,10 @@ data in your own Google Sheet.
   McDonald's, Wolt, FOX, Domino's, H&M and more) are offered as a one-tap suggested type; once it exists,
   later emails of that brand are added by themselves. Vouchers already spent can be dismissed with *Used*
   (or *Mark all as used*), undoable from the *Used* list. See [SETUP step 6](docs/SETUP.md#6-import-hever-vouchers-from-gmail-optional).
+- **Monthly purchases.** What the family buys every month (Good Pharm ×2, Rami Levy or Carrefour ×1, and
+  any you add), counted by themselves from Hever emails and vouchers added this month. In the month's last
+  week the Wallet shows what is missing, and the sheet owner gets one email that month if anything is.
+  Starts again on the 1st. See [SETUP step 7](docs/SETUP.md#7-monthly-purchases-and-the-reminder-email-optional).
 - **Defaults per type.** A default amount (filled in when adding a voucher) and a default expiry.
 - **Usage history.** Log "used ₪35", or override with "₪50 left" when you forgot to log.
   Every change is recorded with who made it and when.
@@ -66,7 +70,7 @@ Phone (PWA, GitHub Pages)  ──HTTPS POST {token, action}──▶  Apps Scrip
    React + TanStack Query                                     │  checks the invite token (SHA-256 in Members)
    saved copy for offline use                                 │  and the caller's groups
                                                               ▼
-                                         Google Sheet: Types · Groups · Members · Vouchers · History
+                                         Google Sheet: Types · Groups · Members · Vouchers · History · MonthlyGoals
 ```
 
 - Writes run under a script lock. The server computes new balances, so two people using
@@ -82,7 +86,7 @@ Phone (PWA, GitHub Pages)  ──HTTPS POST {token, action}──▶  Apps Scrip
 |---|---|
 | `src/` | The app (Vite, React 19, TypeScript, Tailwind CSS v4, vite-plugin-pwa) |
 | `src/i18n/` | Hebrew + English texts (`he.ts` must have every key of `en.ts`) |
-| `apps-script/src/` | The backend (Google Apps Script, plain ES2017). `gmail.js` + `hever.js`: the Gmail import |
+| `apps-script/src/` | The backend (Google Apps Script, plain ES2017). `gmail.js` + `hever.js`: the Gmail import; `monthly.js`: monthly purchases and the reminder |
 | `apps-script/dist/Code.gs` | All backend files in one file, for pasting into the script editor (`npm run gas:bundle`) |
 | `dev/` | Fake Google runtime that runs the real backend in Node, with demo data (and a demo Hever mailbox) |
 | `tests/` | Unit tests (Vitest) and the end-to-end browser test (`tests/e2e/run.mjs`) |

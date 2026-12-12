@@ -10,6 +10,7 @@ function onOpen() {
     .addItem('Revoke member…', 'menu_revoke')
     .addSeparator()
     .addItem('Connect Gmail (Hever import)', 'menu_gmail')
+    .addItem('Monthly reminder email…', 'menu_monthly')
     .addToUi();
 }
 
@@ -42,6 +43,7 @@ function menu_setup() {
   props.setProperties({ APP_URL: app, API_URL: api });
 
   if (db_readAll('Groups').length === 0) groups_create('בית');
+  monthly_seedOnce_();
   ui.alert('Shovarim is ready ✔\n\nNext: Shovarim ▸ Invite member… (invite yourself first, you will be the admin).');
 }
 

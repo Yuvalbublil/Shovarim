@@ -210,9 +210,21 @@ export class FakeSpreadsheet {
   }
 }
 
+export interface FakeTrigger {
+  fn: string;
+  everyDays: number;
+  atHour: number;
+}
+
 export interface Gas {
   ss: FakeSpreadsheet;
   props: Map<string, string>;
+  /** Emails sent with MailApp. */
+  sent: { to: string; subject: string; body: string; htmlBody?: string }[];
+  /** Installed time triggers (ScriptApp). */
+  triggers: FakeTrigger[];
+  /** Sets the script's "today" (yyyy-MM-dd) for date-dependent code; undefined = the real date. */
+  setToday(day: string | undefined): void;
   /** The script's global scope: every function declared in apps-script/src. */
   g: Record<string, any>;
   /** Simulates an HTTP POST from the app and returns the parsed JSON response. */
@@ -239,6 +251,8 @@ export function createGas(opts: GasOptions = {}): Gas {
   const scriptBuild = opts.scriptBuild === undefined ? scriptBuildId() : opts.scriptBuild;
   const ss = new FakeSpreadsheet();
   const props = new Map<string, string>();
+  const sent: Gas['sent'] = [];
+  const triggers: FakeTrigger[] = [];
 
   const globals: Record<string, unknown> = {
     console,
@@ -270,7 +284,29 @@ export function createGas(opts: GasOptions = {}): Gas {
         return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
       },
     },
-    Session: { getScriptTimeZone: () => timeZone },
+    Session: { getScriptTimeZone: () => timeZone, getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
+    MailApp: {
+      sendEmail(msg: { to: string; subject: string; body: string; htmlBody?: string }) {
+        sent.push({ to: msg.to, subject: msg.subject, body: msg.body, htmlBody: msg.htmlBody });
+      },
+    },
+    ScriptApp: {
+      getProjectTriggers: () => triggers.map((t) => ({ _t: t, getHandlerFunction: () => t.fn })),
+      deleteTrigger(handle: { _t: FakeTrigger }) {
+        const i = triggers.indexOf(handle._t);
+        if (i >= 0) triggers.splice(i, 1);
+      },
+      newTrigger(fn: string) {
+        const t: FakeTrigger = { fn, everyDays: 0, atHour: 0 };
+        const b = {
+          timeBased: () => b,
+          everyDays: (n: number) => ((t.everyDays = n), b),
+          atHour: (h: number) => ((t.atHour = h), b),
+          create: () => (triggers.push(t), t),
+        };
+        return b;
+      },
+    },
     ContentService: {
       MimeType: { JSON: 'JSON' },
       createTextOutput(content: string) {
@@ -300,10 +336,16 @@ export function createGas(opts: GasOptions = {}): Gas {
   const context = vm.createContext(globals);
   for (const f of readScriptSources()) vm.runInContext(f.text, context, { filename: f.name });
   const g = context as Record<string, any>;
+  const realToday = g.util_todayIso;
 
   return {
     ss,
     props,
+    sent,
+    triggers,
+    setToday(day) {
+      g.util_todayIso = day ? () => day : realToday;
+    },
     g,
     postRaw: (body: string) => g.doPost({ postData: { contents: body } }).getContent(),
     post: (body: unknown) => JSON.parse(g.doPost({ postData: { contents: JSON.stringify(body) } }).getContent()),

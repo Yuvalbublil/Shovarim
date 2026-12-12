@@ -283,3 +283,32 @@ describe('invite links', () => {
     expect(parseInvite(buildInviteLink('/fake-api/exec', token))).toEqual({ apiUrl: '/fake-api/exec', token });
   });
 });
+
+describe('monthly purchases', async () => {
+  const { goalName, goalRows, showReminder } = await import('../src/lib/monthly.ts');
+  const gp = type({ id: 't1', name_he: 'גוד פארם', name_en: 'Good Pharm' });
+  const rl = type({ id: 't2', name_he: 'רמי לוי', name_en: 'Rami Levy' });
+  const cf = type({ id: 't3', name_he: 'קרפור', name_en: 'Carrefour' });
+  const goal = (id: string, type_ids: string, count: number, label = '') => ({
+    id, label, type_ids, count, created_by: '', created_at: '', updated_at: '', deleted: false,
+  });
+  const goals = [goal('g1', 't1', 2), goal('g2', 't2,t3', 1)];
+  const monthly = (in_window: boolean, bought: number[]) => ({
+    month: '2026-12', today: '2026-12-26', days_left: 5, in_window, complete: false, email_on: false, email_sent: false, checked_at: '',
+    progress: [{ goal_id: 'g1', bought: bought[0], count: 2 }, { goal_id: 'g2', bought: bought[1], count: 1 }],
+  });
+
+  it('names a goal by its label or its types', () => {
+    expect(goalName(goals[1], [gp, rl, cf], 'he')).toBe('רמי לוי / קרפור');
+    expect(goalName(goals[1], [gp, rl, cf], 'en')).toBe('Rami Levy / Carrefour');
+    expect(goalName(goal('g3', 't1', 1, 'Pharmacy'), [gp], 'en')).toBe('Pharmacy');
+  });
+
+  it('shows the reminder only in the last week while something is missing', () => {
+    const types = [gp, rl, cf];
+    expect(showReminder(monthly(true, [1, 0]), goalRows(goals, monthly(true, [1, 0]), types, 'en'))).toBe(true);
+    expect(showReminder(monthly(false, [1, 0]), goalRows(goals, monthly(false, [1, 0]), types, 'en'))).toBe(false);
+    expect(showReminder(monthly(true, [2, 1]), goalRows(goals, monthly(true, [2, 1]), types, 'en'))).toBe(false);
+    expect(showReminder(null, [])).toBe(false);
+  });
+});

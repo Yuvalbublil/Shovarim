@@ -80,6 +80,17 @@ var SCHEMA = {
     ['member_id', 'text'],
     ['at', 'text'], // when it was recorded
   ],
+  /** What to buy every calendar month (see monthly.js): buying any of `type_ids` counts toward `count`. */
+  MonthlyGoals: [
+    ['id', 'text'],
+    ['label', 'text'], // '' = the types' names
+    ['type_ids', 'text'], // comma-separated type ids
+    ['count', 'number'], // how many per month
+    ['created_by', 'text'],
+    ['created_at', 'text'],
+    ['updated_at', 'text'],
+    ['deleted', 'bool'],
+  ],
   /** One row per voucher found in an email (see gmail.js): added, waiting for a type, ignored or marked used. */
   EmailImports: [
     ['id', 'text'],

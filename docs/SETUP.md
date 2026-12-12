@@ -125,6 +125,26 @@ If you skip this, everything else keeps working; only the import page says that 
 If the script uses your own Google Cloud project (see *This app is blocked* below), also turn on the
 Gmail API there: **APIs & Services ▸ Library ▸ Gmail API ▸ Enable**.
 
+## 7. Monthly purchases and the reminder email (optional)
+
+**Settings ▸ Monthly purchases** lists what the family buys every calendar month. Setup / repair adds the
+usual ones the first time: **Good Pharm ×2** and **Rami Levy / Carrefour ×1** (either one counts), creating
+those types if needed. Anyone can add more (pick one or more voucher types and how many per month); admins
+edit or delete them. If the list is empty, a button adds the usual ones again.
+
+- **Counted by themselves:** Hever emails bought this month (an email for 2 vouchers counts 2) and vouchers
+  added by hand this month. Vouchers imported from Gmail are counted once, from their email.
+- **Starts again on the 1st** of every month (Israel time).
+- **In the last 7 days** of the month, while something is missing, the Wallet shows *Still to buy this month*.
+- **One email a month:** an admin turns on *Email me if something is missing* on that page. A daily
+  check (9:00) reads this month's Hever emails and, on the first day of the last week, emails the sheet
+  owner once if something was not bought yet. Nothing is sent when everything was bought, and never a
+  second email in the same month. The sheet menu **Shovarim ▸ Monthly reminder email…** does the same.
+
+One-time setup, by the sheet owner: update the script **including `appsscript.json`** (it adds permission
+to send you email, run the daily check and know your address), approve when Google asks, run
+**Shovarim ▸ Setup / repair** (adds the `MonthlyGoals` tab and the usual goals), and deploy a new version.
+
 ## Setting up from a phone
 
 The Google Sheets phone app has no **Extensions** menu and does not show the **Shovarim** menu.

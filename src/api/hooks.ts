@@ -3,6 +3,7 @@ import { call } from './client.ts';
 import { getSession, setSession } from './session.ts';
 import type {
   Bootstrap,
+  GoalInput,
   InviteInput,
   Member,
   MemberLinkResult,
@@ -45,10 +46,18 @@ export function applyResult(qc: QueryClient, r: MutationResult) {
       const v = r.voucher;
       vouchers = v.status === 'deleted' ? vouchers.filter((x) => x.id !== v.id) : upsert(vouchers, v);
     }
+    let types = r.types || old.types;
+    if (r.type) types = upsert(types, r.type);
+    let goals = old.goals || [];
+    for (const g of [...(r.goals || []), ...(r.goal ? [r.goal] : [])]) {
+      goals = g.deleted ? goals.filter((x) => x.id !== g.id) : upsert(goals, g);
+    }
     return {
       ...old,
       vouchers,
-      types: r.type ? upsert(old.types, r.type) : old.types,
+      types,
+      goals,
+      monthly: r.monthly || old.monthly,
       history: r.history && r.history.length ? [...old.history, ...r.history] : old.history,
     };
   });
@@ -71,6 +80,11 @@ export const useDeleteVoucher = () => useAction<{ id: string }>('deleteVoucher')
 export const useAddType = () => useAction<TypeInput>('addType');
 export const useUpdateType = () => useAction<{ id: string; patch: TypeInput }>('updateType');
 export const useDeleteType = () => useAction<{ id: string }>('deleteType');
+export const useAddGoal = () => useAction<GoalInput>('addGoal');
+export const useUpdateGoal = () => useAction<{ id: string; patch: GoalInput }>('updateGoal');
+export const useDeleteGoal = () => useAction<{ id: string }>('deleteGoal');
+export const useAddDefaultGoals = () => useAction<object>('addDefaultGoals');
+export const useSetMonthlyEmail = () => useAction<{ on: boolean }>('setMonthlyEmail');
 
 /* ---------- People (admins only) ---------- */
 

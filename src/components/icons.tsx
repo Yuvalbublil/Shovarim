@@ -21,6 +21,13 @@ function Svg({ children, ...p }: P) {
   );
 }
 
+export const CalendarIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M16 3v4M8 3v4M3 10h18M9 15l2 2 4-4" />
+  </Svg>
+);
+
 export const Plus = (p: P) => (
   <Svg {...p}>
     <path d="M12 5v14M5 12h14" />

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { useBootstrap, useData } from '../api/hooks.ts';
 import type { Group, Voucher, VoucherType } from '../api/types.ts';
 import { PageHeader } from '../components/Layout.tsx';
+import { MonthlyReminder } from '../components/MonthlyReminder.tsx';
 import { ScriptUpdateNotice } from '../components/ScriptUpdate.tsx';
 import { ChevronDown, Plus, Refresh, Search, X } from '../components/icons.tsx';
 import { BalanceChart } from '../components/BalanceChart.tsx';
@@ -73,6 +74,7 @@ export function Wallet() {
       />
 
       <ScriptUpdateNotice />
+      <MonthlyReminder />
 
       <Card className="relative mb-4 bg-gradient-to-br from-teal-700 to-teal-900 text-white ring-0">
         <button

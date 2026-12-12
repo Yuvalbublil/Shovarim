@@ -26,6 +26,11 @@ function api_actions_() {
     gmailScan: { fn: action_gmailScan, write: false },
     gmailImports: { fn: action_gmailImports, write: false },
     gmailResolve: { fn: action_gmailResolve, write: true },
+    addGoal: { fn: action_addGoal, write: true },
+    updateGoal: { fn: action_updateGoal, write: true },
+    deleteGoal: { fn: action_deleteGoal, write: true },
+    addDefaultGoals: { fn: action_addDefaultGoals, write: true },
+    setMonthlyEmail: { fn: action_setMonthlyEmail, write: true },
   };
 }
 
@@ -86,6 +91,16 @@ function api_withLock_(fn) {
   }
 }
 
+/** This month's purchases for the app; null when they cannot be worked out (the app then shows nothing). */
+function api_monthly_() {
+  try {
+    return monthly_status_();
+  } catch (err) {
+    console.error(err && err.stack ? err.stack : err);
+    return null;
+  }
+}
+
 /** Everything the app needs, limited to the caller's groups. */
 function action_bootstrap(member) {
   var mine = function (groupsCsv) {
@@ -121,6 +136,8 @@ function action_bootstrap(member) {
         return ids[h.voucher_id];
       })
       .map(db_clean),
+    goals: monthly_goals_().map(db_clean),
+    monthly: api_monthly_(),
     serverTime: util_nowIso(),
     apiVersion: API_VERSION,
     scriptBuild: api_scriptBuild_(),
